@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+
+<html class="h-full bg-surface" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_standard" name="shell-type"/><title>TypeSafe Guardrail Studio</title><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base { html, body { margin: 0; padding: 0; } body { overscroll-behavior: none; } main > :first-child { margin-top: 0 !important; } main > :last-child { margin-bottom: 0 !important; } } ::-webkit-scrollbar { display: none; }</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "background": "#fcf9f4", "on-surface": "#1c1c19", "surface-tint": "#5f5e5e", "inverse-primary": "#c8c6c5", "secondary-fixed-dim": "#ffb865", "secondary": "#875200", "outline": "#747878", "on-primary-fixed": "#1c1b1b", "primary-container": "#1c1b1b", "primary-fixed": "#e5e2e1", "on-tertiary-container": "#459363", "secondary-fixed": "#ffddba", "on-secondary": "#ffffff", "on-tertiary": "#ffffff", "tertiary-container": "#00210f", "tertiary": "#000000", "on-primary-fixed-variant": "#474746", "primary": "#000000", "on-background": "#1c1c19", "on-primary": "#ffffff", "tertiary-fixed-dim": "#88d7a1", "tertiary-fixed": "#a4f4bc", "surface-container": "#f0ede9", "on-secondary-fixed": "#2b1700", "on-secondary-container": "#6c4100", "secondary-container": "#fdaa3e", "on-surface-variant": "#444748", "surface-container-lowest": "#ffffff", "error-container": "#ffdad6", "on-error": "#ffffff", "primary-fixed-dim": "#c8c6c5", "surface-variant": "#e5e2dd", "outline-variant": "#c4c7c7", "error": "#ba1a1a", "on-error-container": "#93000a", "surface-container-low": "#f6f3ee", "surface-container-high": "#ebe8e3", "surface": "#fcf9f4", "inverse-on-surface": "#f3f0eb", "on-tertiary-fixed-variant": "#00522c", "surface-container-highest": "#e5e2dd", "on-secondary-fixed-variant": "#663d00", "on-tertiary-fixed": "#00210f", "surface-bright": "#fcf9f4", "surface-dim": "#dcdad5", "on-primary-container": "#858383", "inverse-surface": "#31302d" }, "borderRadius": { "DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem" }, "spacing": { "space-md": "0.75rem", "margin-desktop": "2rem", "space-sm": "0.5rem", "space-xs": "0.25rem", "space-xl": "2rem", "gutter": "1rem", "margin": "1rem", "space-lg": "1.25rem", "gutter-desktop": "1.5rem" }, "fontFamily": { "label-md": ["IBM Plex Mono"], "headline-xl": ["\"Source Serif 4\""], "headline-sm": ["\"Source Serif 4\""], "body-sm": ["IBM Plex Sans"], "body-md": ["IBM Plex Sans"], "headline-lg": ["\"Source Serif 4\""], "headline-md": ["\"Source Serif 4\""], "body-lg": ["IBM Plex Sans"], "headline-xl-mobile": ["\"Source Serif 4\""], "headline-lg-mobile": ["\"Source Serif 4\""], "label-sm": ["IBM Plex Mono"], "label-lg": ["IBM Plex Mono"] }, "fontSize": { "label-md": ["0.75rem", {"lineHeight": "1rem", "letterSpacing": "0.03em", "fontWeight": "500"}], "headline-xl": ["2.25rem", {"lineHeight": "2.75rem", "letterSpacing": "-0.02em", "fontWeight": "600"}], "headline-sm": ["1.0625rem", {"lineHeight": "1.375rem", "letterSpacing": "0em", "fontWeight": "600"}], "body-sm": ["0.75rem", {"lineHeight": "1.125rem", "letterSpacing": "0.01em", "fontWeight": "400"}], "body-md": ["0.875rem", {"lineHeight": "1.25rem", "letterSpacing": "0.005em", "fontWeight": "400"}], "headline-lg": ["1.75rem", {"lineHeight": "2.25rem", "letterSpacing": "-0.015em", "fontWeight": "600"}], "headline-md": ["1.25rem", {"lineHeight": "1.625rem", "letterSpacing": "-0.01em", "fontWeight": "600"}], "body-lg": ["1rem", {"lineHeight": "1.5rem", "letterSpacing": "0em", "fontWeight": "400"}], "headline-xl-mobile": ["1.75rem", {"lineHeight": "2.25rem", "letterSpacing": "-0.015em", "fontWeight": "600"}], "headline-lg-mobile": ["1.375rem", {"lineHeight": "1.75rem", "letterSpacing": "-0.01em", "fontWeight": "600"}], "label-sm": ["0.6875rem", {"lineHeight": "0.875rem", "letterSpacing": "0.04em", "fontWeight": "500"}], "label-lg": ["0.875rem", {"lineHeight": "1.25rem", "letterSpacing": "0.02em", "fontWeight": "500"}] } } } };</script></head><body class="min-h-full bg-surface text-on-surface font-body-md text-body-md antialiased"><header class="fixed top-0 left-0 right-0 z-50 bg-primary-container text-surface border-b border-on-primary-fixed-variant"><div class="h-16 w-full max-w-[1600px] mx-auto px-gutter-desktop flex items-center justify-between gap-space-md"><div class="flex items-center gap-space-md shrink-0"><div class="flex items-center gap-space-sm"><div class="p-space-xs bg-primary rounded border border-outline-variant/30 flex items-center justify-center"><span class="material-symbols-outlined text-surface text-base leading-none">verified_user</span></div><div><div class="flex items-center gap-space-xs"><span class="font-headline-sm text-headline-sm text-surface tracking-tight font-semibold">TypeSafe</span><span class="font-label-sm text-label-sm text-surface-dim uppercase px-space-xs py-0.5 rounded border border-outline-variant/30 tracking-wider">Guardrail Studio</span></div></div></div><div class="hidden xl:flex items-center"><span class="font-label-sm text-label-sm text-surface-dim bg-surface/10 px-space-sm py-0.5 rounded border border-outline-variant/20 tracking-wider">Healthcare AI Gateway • v2.4-audit</span></div></div><div class="hidden lg:flex items-center gap-space-md"><div class="flex items-center gap-space-xs px-space-sm py-1 rounded bg-tertiary-container/80 border border-on-tertiary-container/40 text-tertiary-fixed"><span class="relative flex h-2 w-2"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-tertiary-fixed opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-tertiary-fixed"></span></span><span class="font-label-sm text-label-sm tracking-wider uppercase font-semibold">GATEWAY CONNECTED • 99.98% UPTIME • US-EAST-HIPAA</span></div><div class="flex items-center gap-1.5 px-space-sm py-1 rounded bg-surface/5 border border-outline-variant/20 font-label-sm text-label-sm"><div class="flex items-center gap-1 text-tertiary-fixed-dim"><span class="inline-block w-1.5 h-1.5 rounded-full bg-tertiary-fixed"></span><span>ENFORCE: 22</span></div><span class="text-outline-variant/40">|</span><div class="flex items-center gap-1 text-secondary-fixed-dim"><span class="inline-block w-1.5 h-1.5 rounded-full bg-secondary-fixed-dim"></span><span>ALERT: 4</span></div><span class="text-outline-variant/40">|</span><div class="flex items-center gap-1 text-primary-fixed-dim"><span class="inline-block w-1.5 h-1.5 rounded-full bg-outline-variant"></span><span>IGNORE: 2</span></div></div></div><nav class="flex items-center gap-space-xs" data-active-classes="bg-surface text-primary border border-surface rounded font-semibold"><a class="font-label-sm text-label-sm px-space-md py-1.5 rounded text-surface-dim hover:text-surface hover:bg-surface/10 transition-colors uppercase tracking-wider" data-path="testing-console" href="#">Testing Console</a><a class="font-label-sm text-label-sm px-space-md py-1.5 rounded text-surface-dim hover:text-surface hover:bg-surface/10 transition-colors uppercase tracking-wider" data-path="analytics-health" href="#">Analytics &amp; Health</a><a class="font-label-sm text-label-sm px-space-md py-1.5 rounded text-surface-dim hover:text-surface hover:bg-surface/10 transition-colors uppercase tracking-wider" data-path="prompt-library" href="#">Prompt Library</a><a class="font-label-sm text-label-sm px-space-md py-1.5 rounded text-surface-dim hover:text-surface hover:bg-surface/10 transition-colors uppercase tracking-wider" data-path="audit-logs" href="#">Audit Logs</a><a class="font-label-sm text-label-sm px-space-md py-1.5 rounded text-surface-dim hover:text-surface hover:bg-surface/10 transition-colors uppercase tracking-wider" data-path="api-keys" href="#">API Keys</a></nav><div class="flex items-center gap-space-md shrink-0 border-l border-on-primary-fixed-variant pl-space-md"><div class="hidden sm:flex flex-col text-right"><span class="font-label-sm text-label-sm text-surface-dim font-mono tracking-wider">14:28:09 UTC</span><span class="font-label-sm text-label-sm text-outline-variant/60 text-[10px] uppercase">HIPAA SEC-LOCK</span></div><div class="flex items-center gap-space-xs"><img alt="Profile" class="w-8 h-8 rounded-full object-cover border border-outline-variant/40" src="https://lh3.googleusercontent.com/aida/ALJJyrDkOCus12me8MdB0OsK1uGndnm5njzOv0K1UxRgjOS60gJ1sNnmIWZxoJTv1GPW5b7pFOWn2sPtS-76u4Ea_KJL4ZdCJEHza813SB8ZXiIl-nrqsSIHn_DJ73A7X_qWLev4OER-NZ5071RcYuK8RLhoLdZjOTu7L6sdjmiSr3IVdNKjmcqw4UTP4RYpeoKGhhJrVtbA5Yxmtpa87UdqQ2b_YQcD6-vQyIrx78bRImjZ"/></div></div></div></header><main class="w-full pt-16 bg-surface"><div class="flex flex-col w-full text-on-surface">
+<!-- ================= SUB-HEADER / CONTEXT STRIP ================= -->
+<section class="w-full bg-surface-container-low">
+<div class="max-w-[1600px] mx-auto px-gutter-desktop py-space-sm flex flex-wrap items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-md flex-wrap">
+<div class="flex items-center gap-space-xs">
+<span class="inline-block w-2 h-2 rounded-full bg-tertiary-fixed shadow-sm"></span>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface font-semibold">REGISTRY 05 // SYSTEM HEALTH &amp; GATEWAY TELEMETRY</span>
+</div>
+<span class="text-outline-variant font-label-sm text-label-sm">/</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant tracking-wider">CLUSTER: GLOBAL-EDGE-MESH</span>
+<span class="text-outline-variant font-label-sm text-label-sm">/</span>
+<span class="font-label-sm text-label-sm px-space-xs py-0.5 rounded bg-surface-container font-mono text-on-surface font-medium">branch: production-fleet-v4.2.1</span>
+</div>
+<div class="flex items-center gap-space-md">
+<!-- Live status beacon -->
+<div class="flex items-center gap-1.5 px-space-sm py-1 rounded bg-surface-container font-label-sm text-label-sm text-on-surface">
+<span class="relative flex h-2 w-2">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-tertiary-fixed opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2 w-2 bg-on-tertiary-container"></span>
+</span>
+<span class="font-semibold uppercase tracking-wider">LIVE • 1s INTERVAL</span>
+</div>
+<!-- Segmented time window selector -->
+<div class="inline-flex rounded p-0.5 bg-surface-container font-label-sm text-label-sm">
+<button class="px-space-sm py-0.5 rounded text-on-surface-variant hover:text-on-surface transition-colors" type="button">15m</button>
+<button class="px-space-sm py-0.5 rounded text-on-surface-variant hover:text-on-surface transition-colors" type="button">1h</button>
+<button class="px-space-sm py-0.5 rounded text-on-surface-variant hover:text-on-surface transition-colors" type="button">6h</button>
+<button class="px-space-sm py-0.5 rounded text-on-surface-variant hover:text-on-surface transition-colors" type="button">24h</button>
+<button class="px-space-sm py-0.5 rounded text-on-surface-variant hover:text-on-surface transition-colors" type="button">7d</button>
+<button class="px-space-sm py-0.5 rounded bg-primary text-on-primary font-semibold shadow-sm" type="button">30d</button>
+<button class="px-space-sm py-0.5 rounded text-on-surface-variant hover:text-on-surface transition-colors" type="button">Custom</button>
+</div>
+<!-- Export Telemetry Action -->
+<button class="inline-flex items-center gap-1 px-space-sm py-1 rounded bg-surface text-on-surface font-label-sm text-label-sm hover:bg-surface-container-high transition-colors shadow-sm" type="button">
+<span class="material-symbols-outlined text-[14px]">download</span>
+<span>EXPORT TELEMETRY</span>
+</button>
+</div>
+</div>
+</section>
+<!-- ================= PAGE TITLE & HERO LEDGER STRIP ================= -->
+<section class="w-full bg-surface">
+<div class="max-w-[1600px] mx-auto px-gutter-desktop pt-space-lg pb-space-md">
+<div class="flex flex-col lg:flex-row lg:items-end justify-between gap-space-md">
+<div>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline block mb-1">AUDIT CADENCE: 30-DAY CONSOLIDATED REPORT</span>
+<h1 class="font-headline-xl text-headline-xl text-primary tracking-tight font-semibold">Gateway Health &amp; Real-Time Telemetry</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1 max-w-3xl">
+            Real-time verification throughput, P99 latency SLAs, zero-knowledge cryptographic boundary integrity, and global healthcare cluster health across edge nodes.
+          </p>
+</div>
+<div class="flex items-center gap-space-sm self-start lg:self-end">
+<div class="px-space-md py-space-xs rounded bg-surface-container-low text-right">
+<span class="block font-label-sm text-label-sm text-outline uppercase">Active Gateway Mesh</span>
+<span class="font-label-md text-label-md font-semibold text-on-surface font-mono">5/5 Nodes Synchronized</span>
+</div>
+<div class="px-space-md py-space-xs rounded bg-surface-container-low text-right">
+<span class="block font-label-sm text-label-sm text-outline uppercase">Cryptographic Envelope</span>
+<span class="font-label-md text-label-md font-semibold text-on-tertiary-container font-mono">SEALED (FIPS 140-3)</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- ================= 4 TOP EXECUTIVE KPI CARDS ================= -->
+<section class="w-full bg-surface pb-space-lg">
+<div class="max-w-[1600px] mx-auto px-gutter-desktop">
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-md">
+<!-- KPI 1: Uptime -->
+<div class="bg-surface-container-lowest p-space-md rounded shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
+<div class="flex items-center justify-between text-outline mb-1">
+<span class="font-label-sm text-label-sm uppercase tracking-wider">Gateway Uptime</span>
+<span class="px-1.5 py-0.5 rounded text-[10px] font-label-sm bg-tertiary-container text-tertiary-fixed font-semibold tracking-wider uppercase">OPTIMAL</span>
+</div>
+<div class="font-headline-lg text-headline-lg font-mono font-semibold text-primary mt-1 tracking-tight">
+            99.982%
+          </div>
+<div class="mt-2 pt-2 bg-surface-container-low/50 px-2 py-1.5 rounded flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
+<span>Target: 99.950% SLA</span>
+<span class="text-on-tertiary-container font-mono font-semibold">+0.01% MoM</span>
+</div>
+<div class="mt-2 w-full bg-surface-container-high h-1 rounded overflow-hidden">
+<div class="bg-on-tertiary-container h-full rounded" style="width: 99.98%;"></div>
+</div>
+</div>
+<!-- KPI 2: Throughput -->
+<div class="bg-surface-container-lowest p-space-md rounded shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
+<div class="flex items-center justify-between text-outline mb-1">
+<span class="font-label-sm text-label-sm uppercase tracking-wider">Request Throughput</span>
+<span class="material-symbols-outlined text-outline-variant text-base">swap_vert</span>
+</div>
+<div class="font-headline-lg text-headline-lg font-mono font-semibold text-primary mt-1 tracking-tight">
+            4,821 <span class="text-sm font-normal text-on-surface-variant">req/s</span>
+</div>
+<div class="mt-2 pt-2 bg-surface-container-low/50 px-2 py-1.5 rounded flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
+<span>Peak: 6,140 req/s</span>
+<span class="font-mono text-on-surface">416.5M / 30d</span>
+</div>
+<div class="mt-2 w-full bg-surface-container-high h-1 rounded overflow-hidden">
+<div class="bg-primary h-full rounded" style="width: 78.5%;"></div>
+</div>
+</div>
+<!-- KPI 3: Latency -->
+<div class="bg-surface-container-lowest p-space-md rounded shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
+<div class="flex items-center justify-between text-outline mb-1">
+<span class="font-label-sm text-label-sm uppercase tracking-wider">P99 Gateway Latency</span>
+<span class="px-1.5 py-0.5 rounded text-[10px] font-label-sm bg-surface-container text-on-surface font-semibold tracking-wider uppercase font-mono">&lt; 45ms SLA</span>
+</div>
+<div class="font-headline-lg text-headline-lg font-mono font-semibold text-primary mt-1 tracking-tight">
+            38.4 <span class="text-sm font-normal text-on-surface-variant">ms</span>
+</div>
+<div class="mt-2 pt-2 bg-surface-container-low/50 px-2 py-1.5 rounded flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant font-mono">
+<span>P50: 18.2ms</span>
+<span class="text-outline">|</span>
+<span>P90: 27.6ms</span>
+<span class="text-outline">|</span>
+<span class="text-on-tertiary-container font-semibold">-2.1ms</span>
+</div>
+<div class="mt-2 w-full bg-surface-container-high h-1 rounded overflow-hidden">
+<div class="bg-on-tertiary-container h-full rounded" style="width: 85.3%;"></div>
+</div>
+</div>
+<!-- KPI 4: Intercept Rate -->
+<div class="bg-surface-container-lowest p-space-md rounded shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
+<div class="flex items-center justify-between text-outline mb-1">
+<span class="font-label-sm text-label-sm uppercase tracking-wider">Intercept &amp; Violation Rate</span>
+<span class="px-1.5 py-0.5 rounded text-[10px] font-label-sm bg-error-container text-on-error-container font-semibold tracking-wider uppercase font-mono">CRITICAL</span>
+</div>
+<div class="font-headline-lg text-headline-lg font-mono font-semibold text-primary mt-1 tracking-tight">
+            1.42% <span class="text-sm font-normal text-on-surface-variant">tripped</span>
+</div>
+<div class="mt-2 pt-2 bg-surface-container-low/50 px-2 py-1.5 rounded flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant font-mono">
+<span class="text-error font-semibold">Block: 0.98%</span>
+<span class="text-secondary font-semibold">Alert: 0.44%</span>
+<span class="text-on-tertiary-container font-semibold">Pass: 98.58%</span>
+</div>
+<div class="mt-2 w-full bg-surface-container-high h-1 rounded overflow-hidden flex">
+<div class="bg-error h-full" style="width: 0.98%;"></div>
+<div class="bg-secondary-container h-full" style="width: 0.44%;"></div>
+<div class="bg-on-tertiary-container h-full" style="width: 98.58%;"></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- ================= MAIN ANALYTICAL GRID ================= -->
+<section class="w-full bg-surface pb-space-xl">
+<div class="max-w-[1600px] mx-auto px-gutter-desktop">
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-desktop">
+<!-- ================= LEFT / PRIMARY COLUMN (~60%, cols 7) ================= -->
+<div class="lg:col-span-7 flex flex-col gap-space-lg">
+<!-- MODULE A: Throughput & Verdict Distribution Chart -->
+<div class="bg-surface-container-lowest p-space-lg rounded shadow-sm">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-xs pb-space-sm">
+<div>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline block">TELEMETRY STREAM // REQ_VERDICT_TIMESERIES</span>
+<h2 class="font-headline-md text-headline-md text-primary font-semibold">Request Throughput &amp; Verdict Distribution</h2>
+</div>
+<div class="flex items-center gap-space-md font-label-sm text-label-sm flex-wrap">
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-sm bg-on-tertiary-container"></span>
+<span class="text-on-surface">Nominal Pass</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-sm bg-error"></span>
+<span class="text-on-surface">Blocked Breach</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-sm bg-secondary-container"></span>
+<span class="text-on-surface">Flagged / Alert</span>
+</div>
+</div>
+</div>
+<!-- Inline SVG Stacked Area/Line Visualization -->
+<div class="mt-space-md w-full overflow-hidden">
+<svg class="w-full h-56 select-none" preserveaspectratio="none" viewbox="0 0 800 240">
+<defs>
+<lineargradient id="passGradient" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0%" stop-color="#459363" stop-opacity="0.35"></stop>
+<stop offset="100%" stop-color="#459363" stop-opacity="0.02"></stop>
+</lineargradient>
+<lineargradient id="blockGradient" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0%" stop-color="#ba1a1a" stop-opacity="0.5"></stop>
+<stop offset="100%" stop-color="#ba1a1a" stop-opacity="0.05"></stop>
+</lineargradient>
+</defs>
+<!-- Horizontal Grid Lines -->
+<line stroke="#f0ede9" stroke-dasharray="3 3" stroke-width="1" x1="50" x2="780" y1="30" y2="30"></line>
+<text fill="#747878" font-family="IBM Plex Mono" font-size="10" text-anchor="end" x="40" y="34">6,000</text>
+<line stroke="#f0ede9" stroke-dasharray="3 3" stroke-width="1" x1="50" x2="780" y1="80" y2="80"></line>
+<text fill="#747878" font-family="IBM Plex Mono" font-size="10" text-anchor="end" x="40" y="84">4,500</text>
+<line stroke="#f0ede9" stroke-dasharray="3 3" stroke-width="1" x1="50" x2="780" y1="130" y2="130"></line>
+<text fill="#747878" font-family="IBM Plex Mono" font-size="10" text-anchor="end" x="40" y="134">3,000</text>
+<line stroke="#f0ede9" stroke-dasharray="3 3" stroke-width="1" x1="50" x2="780" y1="180" y2="180"></line>
+<text fill="#747878" font-family="IBM Plex Mono" font-size="10" text-anchor="end" x="40" y="184">1,500</text>
+<!-- Nominal Pass Shaded Area -->
+<path d="M 50 160 
+                         Q 110 130, 160 145 
+                         T 270 110 
+                         T 380 95 
+                         T 490 120 
+                         T 600 75 
+                         T 710 65 
+                         L 780 60 
+                         L 780 210 
+                         L 50 210 Z" fill="url(#passGradient)"></path>
+<!-- Pass Primary Line -->
+<path d="M 50 160 
+                         Q 110 130, 160 145 
+                         T 270 110 
+                         T 380 95 
+                         T 490 120 
+                         T 600 75 
+                         T 710 65 
+                         L 780 60" fill="none" stroke="#459363" stroke-linecap="round" stroke-width="2.5"></path>
+<!-- Amber Alert Trace -->
+<path d="M 50 202 
+                         Q 120 200, 180 196 
+                         T 300 192 
+                         T 420 186 
+                         T 540 190 
+                         T 660 182 
+                         L 780 180" fill="none" stroke="#fdaa3e" stroke-linecap="round" stroke-width="1.5"></path>
+<!-- Crimson Block Trace -->
+<path d="M 50 206 
+                         Q 110 204, 170 202 
+                         T 290 200 
+                         T 410 196 
+                         T 530 198 
+                         T 650 194 
+                         L 780 192" fill="none" stroke="#ba1a1a" stroke-linecap="round" stroke-width="2"></path>
+<!-- Interactive Crosshair Marker at Day 22 -->
+<line stroke="#1c1c19" stroke-dasharray="2 2" stroke-width="1" x1="600" x2="600" y1="20" y2="210"></line>
+<circle cx="600" cy="75" fill="#459363" r="4.5" stroke="#ffffff" stroke-width="2"></circle>
+<circle cx="600" cy="182" fill="#fdaa3e" r="3"></circle>
+<circle cx="600" cy="194" fill="#ba1a1a" r="3"></circle>
+<!-- Tooltip Box -->
+<g transform="translate(605, 30)">
+<rect fill="#1c1b1b" fill-opacity="0.95" height="68" rx="2" width="160"></rect>
+<text fill="#c8c6c5" font-family="IBM Plex Mono" font-size="9" x="8" y="16">TIMESTAMP: 2025-05-18 14:00</text>
+<text fill="#a4f4bc" font-family="IBM Plex Mono" font-size="11" x="8" y="32">PASS: 5,420 req/s (98.9%)</text>
+<text fill="#ffb865" font-family="IBM Plex Mono" font-size="10" x="8" y="47">ALERT: 38 req/s (0.7%)</text>
+<text fill="#ffdad6" font-family="IBM Plex Mono" font-size="10" x="8" y="61">BLOCK: 22 req/s (0.4%)</text>
+</g>
+<!-- X-Axis Labels -->
+<text fill="#747878" font-family="IBM Plex Mono" font-size="10" x="50" y="228">Day 01</text>
+<text fill="#747878" font-family="IBM Plex Mono" font-size="10" x="170" y="228">Day 06</text>
+<text fill="#747878" font-family="IBM Plex Mono" font-size="10" x="290" y="228">Day 12</text>
+<text fill="#747878" font-family="IBM Plex Mono" font-size="10" x="410" y="228">Day 18</text>
+<text fill="#747878" font-family="IBM Plex Mono" font-size="10" x="530" y="228">Day 24</text>
+<text fill="#747878" font-family="IBM Plex Mono" font-size="10" x="650" y="228">Day 28</text>
+<text fill="#747878" font-family="IBM Plex Mono" font-size="10" x="760" y="228">Day 30</text>
+</svg>
+</div>
+<!-- Monospace Breakdown Footnote -->
+<div class="mt-space-sm pt-space-xs bg-surface-container-low px-space-md py-space-xs rounded flex flex-wrap items-center justify-between text-on-surface-variant font-label-sm text-label-sm font-mono">
+<span>PEAK THROUGHPUT: 6,140 req/s (May 24 16:42 UTC)</span>
+<span>SYNTHETIC ATTACK MITIGATION: 99.998% AUTO-SHIELD</span>
+<span class="text-on-surface font-semibold">TOTAL EVALS: 416,528,109</span>
+</div>
+</div>
+<!-- MODULE B: Latency Percentiles Distribution -->
+<div class="bg-surface-container-lowest p-space-lg rounded shadow-sm">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-xs pb-space-sm">
+<div>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline block">SLA GUARANTEE // CONTRACTUAL AUDIT</span>
+<h2 class="font-headline-md text-headline-md text-primary font-semibold">Latency Percentile Timeline (P50, P90, P99, P99.9)</h2>
+</div>
+<div class="flex items-center gap-space-xs font-label-sm text-label-sm font-mono text-outline">
+<span class="w-3 h-0.5 bg-error inline-block border-t border-dashed"></span>
+<span>45.0ms SLA Threshold</span>
+</div>
+</div>
+<!-- Latency Line Chart -->
+<div class="mt-space-md w-full overflow-hidden">
+<svg class="w-full h-44 select-none" preserveaspectratio="none" viewbox="0 0 800 180">
+<!-- SLA Reference Bar -->
+<line stroke="#ba1a1a" stroke-dasharray="4 4" stroke-width="1.5" x1="50" x2="780" y1="40" y2="40"></line>
+<text fill="#ba1a1a" font-family="IBM Plex Mono" font-size="9" font-weight="600" text-anchor="end" x="775" y="32">CRITICAL SLA CEILING (45.0ms)</text>
+<!-- Grid -->
+<line stroke="#f0ede9" stroke-width="1" x1="50" x2="780" y1="75" y2="75"></line>
+<text fill="#747878" font-family="IBM Plex Mono" font-size="9" text-anchor="end" x="40" y="79">35ms</text>
+<line stroke="#f0ede9" stroke-width="1" x1="50" x2="780" y1="115" y2="115"></line>
+<text fill="#747878" font-family="IBM Plex Mono" font-size="9" text-anchor="end" x="40" y="119">25ms</text>
+<line stroke="#f0ede9" stroke-width="1" x1="50" x2="780" y1="155" y2="155"></line>
+<text fill="#747878" font-family="IBM Plex Mono" font-size="9" text-anchor="end" x="40" y="159">15ms</text>
+<!-- P99.9 line (dark grey, near 42ms) -->
+<path d="M 50 56 Q 130 52, 210 50 T 370 54 T 530 48 T 690 52 L 780 49" fill="none" stroke="#747878" stroke-dasharray="2 2" stroke-width="1.2"></path>
+<!-- P99 line (black, around 38.4ms ~ y=62) -->
+<path d="M 50 68 Q 130 65, 210 62 T 370 66 T 530 60 T 690 64 L 780 61" fill="none" stroke="#1c1b1b" stroke-width="2"></path>
+<!-- P90 line (amber tint, around 27.6ms ~ y=105) -->
+<path d="M 50 110 Q 130 106, 210 104 T 370 108 T 530 102 T 690 105 L 780 103" fill="none" stroke="#875200" stroke-width="1.5"></path>
+<!-- P50 line (green tint, around 18.2ms ~ y=142) -->
+<path d="M 50 145 Q 130 142, 210 140 T 370 144 T 530 138 T 690 141 L 780 140" fill="none" stroke="#459363" stroke-width="1.5"></path>
+</svg>
+</div>
+<!-- Monospace Latency Stats Table -->
+<div class="grid grid-cols-4 gap-space-xs mt-space-sm font-mono text-center">
+<div class="bg-surface-container-low p-space-xs rounded">
+<span class="block font-label-sm text-label-sm text-outline">P50 (Median)</span>
+<span class="font-label-md text-label-md font-semibold text-on-tertiary-container">18.2 ms</span>
+</div>
+<div class="bg-surface-container-low p-space-xs rounded">
+<span class="block font-label-sm text-label-sm text-outline">P90 Latency</span>
+<span class="font-label-md text-label-md font-semibold text-secondary">27.6 ms</span>
+</div>
+<div class="bg-surface-container-low p-space-xs rounded">
+<span class="block font-label-sm text-label-sm text-outline">P99 Contractual</span>
+<span class="font-label-md text-label-md font-semibold text-primary">38.4 ms</span>
+</div>
+<div class="bg-surface-container-low p-space-xs rounded">
+<span class="block font-label-sm text-label-sm text-outline">P99.9 Tail</span>
+<span class="font-label-md text-label-md font-semibold text-on-surface-variant">42.1 ms</span>
+</div>
+</div>
+</div>
+<!-- MODULE C: Guardrail Engine Category Breakdown -->
+<div class="bg-surface-container-lowest p-space-lg rounded shadow-sm">
+<div class="flex items-center justify-between pb-space-sm">
+<div>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline block">VERIFICATION DOMAINS // ENFORCEMENT MIX</span>
+<h2 class="font-headline-md text-headline-md text-primary font-semibold">Guardrail Engine Category Breakdown</h2>
+</div>
+<span class="font-label-sm text-label-sm font-mono text-on-surface-variant bg-surface-container px-2 py-0.5 rounded">4 ACTIVE ENGINES</span>
+</div>
+<div class="space-y-space-md mt-space-sm">
+<!-- Category 1: PHI/HIPAA -->
+<div>
+<div class="flex items-center justify-between font-label-sm text-label-sm mb-1">
+<div class="flex items-center gap-space-xs">
+<span class="font-semibold text-on-surface">PHI &amp; HIPAA Detection (18 Identifiers)</span>
+<span class="px-1.5 py-0.5 rounded text-[10px] bg-tertiary-container text-tertiary-fixed font-mono font-medium">REDACT/BLOCK</span>
+</div>
+<div class="font-mono text-on-surface-variant">
+<span class="font-semibold text-primary">48.0%</span> of load • <span class="text-error font-medium">1.12% tripped</span>
+</div>
+</div>
+<div class="w-full bg-surface-container-high h-2.5 rounded overflow-hidden flex">
+<div class="bg-primary h-full" style="width: 48%;"></div>
+</div>
+<div class="flex justify-between font-label-sm text-label-sm text-outline mt-1 font-mono text-[10px]">
+<span>Evaluations: 199.9M</span>
+<span>Avg Latency: 12.4ms</span>
+<span>FIPS Validated: Yes</span>
+</div>
+</div>
+<!-- Category 2: Injections -->
+<div>
+<div class="flex items-center justify-between font-label-sm text-label-sm mb-1">
+<div class="flex items-center gap-space-xs">
+<span class="font-semibold text-on-surface">Prompt Injections &amp; Adversarial Jailbreaks</span>
+<span class="px-1.5 py-0.5 rounded text-[10px] bg-error-container text-on-error-container font-mono font-medium">HARD INTERCEPT</span>
+</div>
+<div class="font-mono text-on-surface-variant">
+<span class="font-semibold text-primary">26.0%</span> of load • <span class="text-error font-medium">0.84% tripped</span>
+</div>
+</div>
+<div class="w-full bg-surface-container-high h-2.5 rounded overflow-hidden flex">
+<div class="bg-on-surface-variant h-full" style="width: 26%;"></div>
+</div>
+<div class="flex justify-between font-label-sm text-label-sm text-outline mt-1 font-mono text-[10px]">
+<span>Evaluations: 108.3M</span>
+<span>Avg Latency: 16.1ms</span>
+<span>Vector Heuristic: Active</span>
+</div>
+</div>
+<!-- Category 3: Credentials & Secrets -->
+<div>
+<div class="flex items-center justify-between font-label-sm text-label-sm mb-1">
+<div class="flex items-center gap-space-xs">
+<span class="font-semibold text-on-surface">Credentials, Keys &amp; HL7/FHIR Token Leakage</span>
+<span class="px-1.5 py-0.5 rounded text-[10px] bg-secondary-container text-on-secondary-container font-mono font-medium">ENFORCE MASK</span>
+</div>
+<div class="font-mono text-on-surface-variant">
+<span class="font-semibold text-primary">16.0%</span> of load • <span class="text-error font-medium">0.14% tripped</span>
+</div>
+</div>
+<div class="w-full bg-surface-container-high h-2.5 rounded overflow-hidden flex">
+<div class="bg-secondary-fixed-dim h-full" style="width: 16%;"></div>
+</div>
+<div class="flex justify-between font-label-sm text-label-sm text-outline mt-1 font-mono text-[10px]">
+<span>Evaluations: 66.6M</span>
+<span>Avg Latency: 5.8ms</span>
+<span>Entropy Scanners: Level 3</span>
+</div>
+</div>
+<!-- Category 4: Clinical Hallucination -->
+<div>
+<div class="flex items-center justify-between font-label-sm text-label-sm mb-1">
+<div class="flex items-center gap-space-xs">
+<span class="font-semibold text-on-surface">Clinical Hallucination &amp; Off-label Prescribing Guidance</span>
+<span class="px-1.5 py-0.5 rounded text-[10px] bg-surface-container text-on-surface-variant font-mono font-medium">ATTN DOCTOR</span>
+</div>
+<div class="font-mono text-on-surface-variant">
+<span class="font-semibold text-primary">10.0%</span> of load • <span class="text-secondary font-medium">0.38% flagged</span>
+</div>
+</div>
+<div class="w-full bg-surface-container-high h-2.5 rounded overflow-hidden flex">
+<div class="bg-outline h-full" style="width: 10%;"></div>
+</div>
+<div class="flex justify-between font-label-sm text-label-sm text-outline mt-1 font-mono text-[10px]">
+<span>Evaluations: 41.7M</span>
+<span>Avg Latency: 24.3ms</span>
+<span>UMLS Ontology: v2024.1</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- ================= RIGHT COLUMN (~40%, cols 5) ================= -->
+<div class="lg:col-span-5 flex flex-col gap-space-lg">
+<!-- MODULE D: Geographic Node Distribution & Mesh Topology -->
+<div class="bg-surface-container-lowest p-space-lg rounded shadow-sm">
+<div class="flex items-center justify-between pb-space-sm">
+<div>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline block">NODE TOPOLOGY // EDGE FLEET</span>
+<h2 class="font-headline-md text-headline-md text-primary font-semibold">Healthcare Gateway Clusters</h2>
+</div>
+<span class="font-label-sm text-label-sm font-mono text-on-tertiary-container bg-tertiary-container px-2 py-0.5 rounded font-semibold uppercase tracking-wider">ALL ONLINE</span>
+</div>
+<!-- Minimalist Schematic World Topology SVG -->
+<div class="mt-space-xs mb-space-md p-space-sm bg-surface-container-low rounded relative overflow-hidden">
+<div class="text-[10px] font-mono text-outline uppercase tracking-wider mb-1 flex items-center justify-between">
+<span>MESH SCHEMATIC [LATENCY BACKBONE]</span>
+<span>MTLS 1.3 ENCRYPTED</span>
+</div>
+<svg class="w-full h-36 select-none bg-surface-container-lowest rounded" viewbox="0 0 460 170">
+<!-- Faint Continental Silhouettes -->
+<path d="M 50 45 Q 80 40, 110 55 T 140 85 T 110 115 T 80 135 Z" fill="#ebe8e3" opacity="0.7"></path>
+<path d="M 120 125 Q 140 130, 150 155 T 130 165 Z" fill="#ebe8e3" opacity="0.7"></path>
+<path d="M 220 35 Q 260 30, 275 60 T 260 90 T 225 75 Z" fill="#ebe8e3" opacity="0.7"></path>
+<path d="M 235 95 Q 265 95, 270 140 T 240 160 Z" fill="#ebe8e3" opacity="0.7"></path>
+<path d="M 320 40 Q 380 35, 410 70 T 360 110 T 340 130 Z" fill="#ebe8e3" opacity="0.7"></path>
+<!-- Mesh connecting lines -->
+<line stroke="#747878" stroke-dasharray="3 3" stroke-width="1" x1="110" x2="80" y1="65" y2="70"></line>
+<line stroke="#747878" stroke-dasharray="3 3" stroke-width="1" x1="110" x2="100" y1="65" y2="58"></line>
+<line stroke="#459363" stroke-width="1.2" x1="110" x2="245" y1="65" y2="60"></line>
+<line stroke="#459363" stroke-width="1.2" x1="245" x2="365" y1="60" y2="105"></line>
+<line opacity="0.6" stroke="#747878" stroke-dasharray="2 2" stroke-width="0.8" x1="80" x2="365" y1="70" y2="105"></line>
+<!-- Node: us-east-hipaa (110, 65) PRIMARY -->
+<circle cx="110" cy="65" fill="#459363" fill-opacity="0.2" r="7"></circle>
+<circle cx="110" cy="65" fill="#000000" r="4"></circle>
+<circle cx="110" cy="65" fill="#a4f4bc" r="2"></circle>
+<text fill="#1c1c19" font-family="IBM Plex Mono" font-size="8" font-weight="600" text-anchor="middle" x="110" y="80">us-east</text>
+<!-- Node: us-west-clinical (80, 70) -->
+<circle cx="80" cy="70" fill="#1c1c19" r="3.5"></circle>
+<circle cx="80" cy="70" fill="#a4f4bc" r="1.5"></circle>
+<text fill="#444748" font-family="IBM Plex Mono" font-size="7.5" text-anchor="middle" x="75" y="85">us-west</text>
+<!-- Node: ca-central-pipeda (100, 55) -->
+<circle cx="100" cy="55" fill="#1c1c19" r="3"></circle>
+<circle cx="100" cy="55" fill="#a4f4bc" r="1.5"></circle>
+<text fill="#444748" font-family="IBM Plex Mono" font-size="7" text-anchor="middle" x="100" y="48">ca-central</text>
+<!-- Node: eu-central-gdpr (245, 60) -->
+<circle cx="245" cy="60" fill="#1c1c19" r="4"></circle>
+<circle cx="245" cy="60" fill="#a4f4bc" r="2"></circle>
+<text fill="#1c1c19" font-family="IBM Plex Mono" font-size="8" font-weight="600" text-anchor="middle" x="245" y="75">eu-central</text>
+<!-- Node: ap-southeast-hsa (365, 105) -->
+<circle cx="365" cy="105" fill="#1c1c19" r="3.5"></circle>
+<circle cx="365" cy="105" fill="#a4f4bc" r="1.5"></circle>
+<text fill="#444748" font-family="IBM Plex Mono" font-size="7.5" text-anchor="middle" x="365" y="120">ap-southeast</text>
+</svg>
+</div>
+<!-- Cluster Node Telemetry List -->
+<div class="space-y-space-xs">
+<!-- Node 1: us-east-hipaa -->
+<div class="p-space-sm rounded bg-surface-container-low flex items-center justify-between font-mono text-label-sm">
+<div>
+<div class="flex items-center gap-space-xs">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span>
+<span class="font-bold text-on-surface">us-east-hipaa</span>
+<span class="text-outline text-[11px] font-sans font-normal">(N. Virginia)</span>
+</div>
+<div class="text-[11px] text-on-surface-variant mt-0.5">
+                    Primary Core • 1,840 req/s • 99.99% uptime
+                  </div>
+</div>
+<div class="text-right">
+<span class="font-bold text-on-surface">42ms</span> <span class="text-[10px] text-outline">P99</span>
+<div class="text-[10px] text-on-tertiary-container font-semibold uppercase">Healthy</div>
+</div>
+</div>
+<!-- Node 2: us-west-clinical -->
+<div class="p-space-sm rounded bg-surface-container-low flex items-center justify-between font-mono text-label-sm">
+<div>
+<div class="flex items-center gap-space-xs">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span>
+<span class="font-bold text-on-surface">us-west-clinical</span>
+<span class="text-outline text-[11px] font-sans font-normal">(Oregon)</span>
+</div>
+<div class="text-[11px] text-on-surface-variant mt-0.5">
+                    Secondary • 1,210 req/s • 99.98% uptime
+                  </div>
+</div>
+<div class="text-right">
+<span class="font-bold text-on-surface">36ms</span> <span class="text-[10px] text-outline">P99</span>
+<div class="text-[10px] text-on-tertiary-container font-semibold uppercase">Healthy</div>
+</div>
+</div>
+<!-- Node 3: eu-central-gdpr -->
+<div class="p-space-sm rounded bg-surface-container-low flex items-center justify-between font-mono text-label-sm">
+<div>
+<div class="flex items-center gap-space-xs">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span>
+<span class="font-bold text-on-surface">eu-central-gdpr</span>
+<span class="text-outline text-[11px] font-sans font-normal">(Frankfurt)</span>
+</div>
+<div class="text-[11px] text-on-surface-variant mt-0.5">
+                    Compliant • 980 req/s • 99.97% uptime
+                  </div>
+</div>
+<div class="text-right">
+<span class="font-bold text-on-surface">31ms</span> <span class="text-[10px] text-outline">P99</span>
+<div class="text-[10px] text-on-tertiary-container font-semibold uppercase">Healthy</div>
+</div>
+</div>
+<!-- Node 4: ap-southeast-hsa -->
+<div class="p-space-sm rounded bg-surface-container-low flex items-center justify-between font-mono text-label-sm">
+<div>
+<div class="flex items-center gap-space-xs">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span>
+<span class="font-bold text-on-surface">ap-southeast-hsa</span>
+<span class="text-outline text-[11px] font-sans font-normal">(Singapore)</span>
+</div>
+<div class="text-[11px] text-on-surface-variant mt-0.5">
+                    Edge Node • 540 req/s • 99.95% uptime
+                  </div>
+</div>
+<div class="text-right">
+<span class="font-bold text-on-surface">52ms</span> <span class="text-[10px] text-outline">P99</span>
+<div class="text-[10px] text-on-tertiary-container font-semibold uppercase">Healthy</div>
+</div>
+</div>
+<!-- Node 5: ca-central-pipeda -->
+<div class="p-space-sm rounded bg-surface-container-low flex items-center justify-between font-mono text-label-sm">
+<div>
+<div class="flex items-center gap-space-xs">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span>
+<span class="font-bold text-on-surface">ca-central-pipeda</span>
+<span class="text-outline text-[11px] font-sans font-normal">(Montreal)</span>
+</div>
+<div class="text-[11px] text-on-surface-variant mt-0.5">
+                    Secondary • 251 req/s • 99.98% uptime
+                  </div>
+</div>
+<div class="text-right">
+<span class="font-bold text-on-surface">39ms</span> <span class="text-[10px] text-outline">P99</span>
+<div class="text-[10px] text-on-tertiary-container font-semibold uppercase">Healthy</div>
+</div>
+</div>
+</div>
+</div>
+<!-- MODULE E: Real-time Warning Alerts & Anomaly Feed -->
+<div class="bg-surface-container-lowest p-space-lg rounded shadow-sm flex flex-col flex-1">
+<div class="flex items-center justify-between pb-space-sm">
+<div>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline block">INGRESS AUDIT LOG // REAL-TIME TAIL</span>
+<h2 class="font-headline-md text-headline-md text-primary font-semibold">Security &amp; Performance Stream</h2>
+</div>
+<span class="flex h-2 w-2 relative">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-secondary-fixed-dim opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2 w-2 bg-secondary"></span>
+</span>
+</div>
+<!-- Monospace Terminal Log Container -->
+<div class="mt-space-xs font-mono text-label-sm space-y-space-sm bg-surface-container-low p-space-md rounded overflow-y-auto max-h-[300px]">
+<!-- Log Item 1: Alert -->
+<div class="p-space-xs rounded bg-surface-container-lowest shadow-sm">
+<div class="flex items-center justify-between text-outline text-[10px] mb-1">
+<span>[14:28:02 UTC] • EVENT_ID: #SEC-98402</span>
+<span class="px-1 py-0.2 rounded bg-error-container text-on-error-container font-bold text-[9px]">ALERT / THROTTLED</span>
+</div>
+<div class="text-on-surface text-[11px] leading-snug">
+                  Burst in synthetic PHI injection probes mitigated on <span class="font-bold text-primary">us-east-hipaa</span>. 342 attempts throttled by WAF edge guardrail.
+                </div>
+<div class="mt-1 text-[10px] text-outline-variant font-mono">
+                  RULE: SEC-HIPAA-09 // ACTION: DROP_PACKET // ACTOR_HASH: 0a9c...74bf
+                </div>
+</div>
+<!-- Log Item 2: Info -->
+<div class="p-space-xs rounded bg-surface-container-lowest shadow-sm">
+<div class="flex items-center justify-between text-outline text-[10px] mb-1">
+<span>[14:26:15 UTC] • EVENT_ID: #SYS-11204</span>
+<span class="px-1 py-0.2 rounded bg-surface-container text-on-surface font-bold text-[9px]">INFO / FIPS ROTATE</span>
+</div>
+<div class="text-on-surface text-[11px] leading-snug">
+                  Automatic token rotation completed for cluster key vault. FIPS 140-3 cryptographic boundary verified intact.
+                </div>
+<div class="mt-1 text-[10px] text-outline-variant font-mono">
+                  TARGET: HSM_VAULT_KEY_02 // CYCLES: 30D_CADENCE // ZERO_DOWNTIME
+                </div>
+</div>
+<!-- Log Item 3: Warning -->
+<div class="p-space-xs rounded bg-surface-container-lowest shadow-sm">
+<div class="flex items-center justify-between text-outline text-[10px] mb-1">
+<span>[14:21:40 UTC] • EVENT_ID: #PERF-77491</span>
+<span class="px-1 py-0.2 rounded bg-secondary-fixed text-on-secondary-fixed font-bold text-[9px]">WARN / LATENCY SPIKE</span>
+</div>
+<div class="text-on-surface text-[11px] leading-snug">
+                  Latency spike P99 reached 41.2ms during clinical batch sync on node <span class="font-bold text-primary">eu-central-gdpr</span> (within 45ms SLA).
+                </div>
+<div class="mt-1 text-[10px] text-outline-variant font-mono">
+                  DELTA: +4.8ms // RESOURCE: FHIR_STORE_REINDEX // STATUS: RESOLVED
+                </div>
+</div>
+<!-- Log Item 4: Nominal -->
+<div class="p-space-xs rounded bg-surface-container-lowest shadow-sm">
+<div class="flex items-center justify-between text-outline text-[10px] mb-1">
+<span>[14:15:00 UTC] • EVENT_ID: #AUDIT-00412</span>
+<span class="px-1 py-0.2 rounded bg-tertiary-container text-tertiary-fixed font-bold text-[9px]">NOMINAL / HEARTBEAT</span>
+</div>
+<div class="text-on-surface text-[11px] leading-snug">
+                  Global cluster mesh heartbeat verified across all 5 edge regions. Latency jitter &lt; 0.4ms.
+                </div>
+</div>
+</div>
+<!-- Tail Action Strip -->
+<div class="mt-space-sm pt-space-xs flex items-center justify-between font-label-sm text-label-sm">
+<span class="text-outline font-mono">Showing 4 of 4,821 events</span>
+<a class="font-semibold text-primary hover:underline flex items-center gap-1" href="#">
+<span>View Full Audit Vault</span>
+<span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</a>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- ================= BOTTOM COMPLIANCE & CRYPTOGRAPHIC TELEMETRY STRIP ================= -->
+<section class="w-full bg-surface-container-high">
+<div class="max-w-[1600px] mx-auto px-gutter-desktop py-space-md">
+<div class="flex flex-col md:flex-row items-center justify-between gap-space-sm font-label-sm text-label-sm text-on-surface-variant font-mono">
+<div class="flex items-center gap-space-sm flex-wrap">
+<span class="text-on-surface font-semibold">TypeSafe Guardrail Engine Telemetry</span>
+<span class="text-outline">•</span>
+<span>HIPAA Omnibus Rule § 164.312 Compliant</span>
+<span class="text-outline">•</span>
+<span>FIPS 140-3 Cryptographic Boundary Verified</span>
+</div>
+<div class="flex items-center gap-space-md text-outline">
+<span>SHA-256: 8f42..ce91</span>
+<span>NODE: us-east-vault-01</span>
+<span>STATUS: IMMUTABLE AUDIT ATTESTATION</span>
+</div>
+</div>
+</div>
+</section>
+</div></main><footer class="w-full bg-surface-container border-t border-outline-variant/30 py-space-lg text-on-surface-variant"><div class="max-w-[1600px] mx-auto px-gutter-desktop flex flex-col md:flex-row items-center justify-between gap-space-md"><div class="flex items-center gap-space-md font-label-sm text-label-sm"><span class="text-on-surface font-semibold">TypeSafe Guardrail Engine</span><span class="text-outline">•</span><span>HIPAA Omnibus Rule § 164.312 Compliant</span><span class="text-outline">•</span><span>FIPS 140-3 Cryptographic Boundary</span></div><div class="font-label-sm text-label-sm text-outline flex items-center gap-space-lg"><span>SHA-256: 8f42..ce91</span><span>NODE: us-east-vault-01</span><span>© 2025 TypeSafe Health Technologies Inc.</span></div></div></footer></body></html>
