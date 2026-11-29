@@ -113,12 +113,20 @@ it never makes the decision and `confidence` is never used as a gate.
   back, how each probability became a decision.
 - **Raw data** — the exact `POST /v1/systemone` body and Jev's raw answers, collapsible.
 
+The masthead navigation adds four more pages, converted from the `new-ui/` design mockups
+("Editorial Archival Modernism" — see `new-ui/typesafe_guardrail_studio_2/DESIGN.md`):
+**Prompt Library** (evaluation fixtures), **Audit Logs** (prompt versioning & diff viewer),
+**API Keys** (gateway credentials & webhooks) and **Analytics** (gateway health & telemetry).
+These render static demo data; the Testing Console remains the live, API-backed page.
+
 ## Files
 
 | Path | What |
 |---|---|
 | `server.ts` | Express API — `/api/evaluate` (model-only verdict), `/api/typesafe-status`, `/api/test-suite`; serves the UI through Vite middleware |
-| `src/App.tsx` | The studio UI |
+| `src/App.tsx` | The studio UI shell: masthead navigation + Testing Console |
+| `src/pages/` | Prompt Library, Audit Logs, API Keys, Analytics — React pages converted from `new-ui/` mockups |
+| `new-ui/` | Design mockups (HTML + screenshot per page) and the design-system spec (`DESIGN.md`) |
 | `src/components/LiveWire.tsx` | Live request/response panel |
 | `src/components/InsideJev.tsx` | Step-by-step explanation panel |
 | `src/data/controlPlaneRules.ts` | The 44 rules — question, criteria, examples, sample prompt, mode |

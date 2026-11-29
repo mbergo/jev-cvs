@@ -10,6 +10,9 @@
 @import "@fontsource/ibm-plex-mono/400.css";
 @import "@fontsource/ibm-plex-mono/500.css";
 @import "@fontsource/ibm-plex-mono/600.css";
+@import "@fontsource/source-serif-4/400.css";
+@import "@fontsource/source-serif-4/600.css";
+@import "@fontsource/source-serif-4/700.css";
 
 /* ─── "Signal Paper" identity ───────────────────────────────────────────────
    A light, editorial look: warm paper surfaces, black ink, a serif display face
@@ -53,6 +56,127 @@
   --color-term-number: #7fd6b0;
   --color-term-err: #ff9a85;
   --color-term-line: #2b2f36;
+
+  /* ─── "new-ui" Editorial Archival Modernism tokens (new-ui DESIGN.md) ───
+     Material-style surface scale, regulatory signal inks, and the
+     Source Serif 4 / IBM Plex Sans / IBM Plex Mono type system used by the
+     Prompt Library, Audit Logs, API Keys and Analytics pages. */
+  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+
+  --color-surface-dim: #dcdad5;
+  --color-surface-bright: #fcf9f4;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #f6f3ee;
+  --color-surface-container: #f0ede9;
+  --color-surface-container-high: #ebe8e3;
+  --color-surface-container-highest: #e5e2dd;
+  --color-surface-variant: #e5e2dd;
+  --color-on-surface: #1c1c19;
+  --color-on-surface-variant: #444748;
+  --color-inverse-surface: #31302d;
+  --color-inverse-on-surface: #f3f0eb;
+  --color-outline: #747878;
+  --color-outline-variant: #c4c7c7;
+  --color-background: #fcf9f4;
+  --color-on-background: #1c1c19;
+
+  --color-primary: #000000;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #1c1b1b;
+  --color-on-primary-container: #858383;
+  --color-primary-fixed: #e5e2e1;
+  --color-primary-fixed-dim: #c8c6c5;
+  --color-on-primary-fixed: #1c1b1b;
+  --color-on-primary-fixed-variant: #474746;
+  --color-inverse-primary: #c8c6c5;
+
+  --color-secondary: #875200;
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: #fdaa3e;
+  --color-on-secondary-container: #6c4100;
+  --color-secondary-fixed: #ffddba;
+  --color-secondary-fixed-dim: #ffb865;
+  --color-on-secondary-fixed: #2b1700;
+  --color-on-secondary-fixed-variant: #663d00;
+
+  --color-tertiary: #000000;
+  --color-on-tertiary: #ffffff;
+  --color-tertiary-container: #00210f;
+  --color-on-tertiary-container: #459363;
+  --color-tertiary-fixed: #a4f4bc;
+  --color-tertiary-fixed-dim: #88d7a1;
+  --color-on-tertiary-fixed: #00210f;
+  --color-on-tertiary-fixed-variant: #00522c;
+
+  --color-error: #ba1a1a;
+  --color-on-error: #ffffff;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #93000a;
+
+  /* Regulatory signal anchors from DESIGN.md */
+  --color-pass: #2e7d4f;
+  --color-caution: #c77d0a;
+  --color-violation: #c0392b;
+
+  /* Spacing cadence (gap-space-md, px-gutter-desktop, …) */
+  --spacing-space-xs: 0.25rem;
+  --spacing-space-sm: 0.5rem;
+  --spacing-space-md: 0.75rem;
+  --spacing-space-lg: 1.25rem;
+  --spacing-space-xl: 2rem;
+  --spacing-gutter: 1rem;
+  --spacing-gutter-desktop: 1.5rem;
+  --spacing-margin: 1rem;
+  --spacing-margin-desktop: 2rem;
+
+  /* Type scale: text-headline-* / text-body-* / text-label-* utilities,
+     paired with font-headline-* / font-body-* / font-label-* families. */
+  --font-headline-xl: var(--font-serif);
+  --font-headline-lg: var(--font-serif);
+  --font-headline-md: var(--font-serif);
+  --font-headline-sm: var(--font-serif);
+  --font-body-lg: var(--font-sans);
+  --font-body-md: var(--font-sans);
+  --font-body-sm: var(--font-sans);
+  --font-label-lg: var(--font-mono);
+  --font-label-md: var(--font-mono);
+  --font-label-sm: var(--font-mono);
+
+  --text-headline-xl: 2.25rem;
+  --text-headline-xl--line-height: 2.75rem;
+  --text-headline-xl--letter-spacing: -0.02em;
+  --text-headline-xl--font-weight: 600;
+  --text-headline-lg: 1.75rem;
+  --text-headline-lg--line-height: 2.25rem;
+  --text-headline-lg--letter-spacing: -0.015em;
+  --text-headline-lg--font-weight: 600;
+  --text-headline-md: 1.25rem;
+  --text-headline-md--line-height: 1.625rem;
+  --text-headline-md--letter-spacing: -0.01em;
+  --text-headline-md--font-weight: 600;
+  --text-headline-sm: 1.0625rem;
+  --text-headline-sm--line-height: 1.375rem;
+  --text-headline-sm--font-weight: 600;
+  --text-body-lg: 1rem;
+  --text-body-lg--line-height: 1.5rem;
+  --text-body-md: 0.875rem;
+  --text-body-md--line-height: 1.25rem;
+  --text-body-md--letter-spacing: 0.005em;
+  --text-body-sm: 0.75rem;
+  --text-body-sm--line-height: 1.125rem;
+  --text-body-sm--letter-spacing: 0.01em;
+  --text-label-lg: 0.875rem;
+  --text-label-lg--line-height: 1.25rem;
+  --text-label-lg--letter-spacing: 0.02em;
+  --text-label-lg--font-weight: 500;
+  --text-label-md: 0.75rem;
+  --text-label-md--line-height: 1rem;
+  --text-label-md--letter-spacing: 0.03em;
+  --text-label-md--font-weight: 500;
+  --text-label-sm: 0.6875rem;
+  --text-label-sm--line-height: 0.875rem;
+  --text-label-sm--letter-spacing: 0.04em;
+  --text-label-sm--font-weight: 500;
 }
 
 @layer base {

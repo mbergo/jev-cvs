@@ -24,6 +24,22 @@ import JevConfig from "./components/JevConfig";
 import LiveWire, { type WireEntry } from "./components/LiveWire";
 import { TYPESAFE_THRESHOLDS } from "./guardrails/typesafe";
 
+// ─── New-UI pages (converted from the new-ui/ design mockups) ──────────────
+const PromptLibrary = React.lazy(() => import("./pages/PromptLibrary"));
+const AuditLogs = React.lazy(() => import("./pages/AuditLogs"));
+const ApiKeys = React.lazy(() => import("./pages/ApiKeys"));
+const AnalyticsDashboard = React.lazy(() => import("./pages/AnalyticsDashboard"));
+
+type Page = "console" | "library" | "audit" | "keys" | "analytics";
+
+const NAV_ITEMS: { id: Page; label: string }[] = [
+  { id: "console", label: "Testing Console" },
+  { id: "library", label: "Prompt Library" },
+  { id: "audit", label: "Audit Logs" },
+  { id: "keys", label: "API Keys" },
+  { id: "analytics", label: "Analytics" },
+];
+
 // ─── Types (mirror of /api/evaluate) ──────────────────────────────────────
 
 type Band = "pass" | "review" | "action";
@@ -174,6 +190,7 @@ const ACTION_TONE: Record<TriggeredRule["actionTaken"], { chip: string; label: s
 // ─── App ───────────────────────────────────────────────────────────────────
 
 export default function App() {
+  const [page, setPage] = useState<Page>("console");
   const [rules, setRules] = useState<ReadonlyArray<ControlPlaneRule>>(INITIAL_CONTROL_PLANE_RULES);
   const [prompt, setPrompt] = useState(INITIAL_CONTROL_PLANE_RULES[0].sampleViolationPrompt);
   const [selectedPreset, setSelectedPreset] = useState(`preset-${INITIAL_CONTROL_PLANE_RULES[0].id}`);
@@ -330,6 +347,14 @@ export default function App() {
               <h1 className="font-display text-[22px] leading-tight font-medium tracking-tight truncate">Non-autoregressive guardrails for AI gateways</h1>
             </div>
           </div>
+          <nav className="hidden md:flex items-center gap-1">
+            {NAV_ITEMS.map((item) => (
+              <button key={item.id} type="button" onClick={() => setPage(item.id)} aria-current={page === item.id ? "page" : undefined}
+                className={`font-mono text-[11px] tracking-[0.08em] uppercase px-3 py-1.5 rounded-[3px] transition-colors cursor-pointer whitespace-nowrap ${page === item.id ? "bg-canvas text-ink font-semibold" : "text-canvas/60 hover:text-canvas hover:bg-canvas/10"}`}>
+                {item.label}
+              </button>
+            ))}
+          </nav>
           <div className="hidden lg:flex items-center gap-3 text-sm whitespace-nowrap">
             <span className="flex items-center gap-2 px-3 py-1.5 rounded-[3px] border border-canvas/20 text-canvas/90">
               <span className={`w-2 h-2 rounded-full ${status?.connected ? "bg-allow-on-ink" : status ? "bg-block-on-ink" : "bg-canvas/50 animate-pulse"}`} />
@@ -344,6 +369,7 @@ export default function App() {
         <div className="signal-band" />
       </header>
 
+      {page === "console" && (
       <main className={`mx-auto px-6 lg:px-10 py-10 grid grid-cols-1 gap-8 ${inside ? "max-w-[1800px] xl:grid-cols-2" : "max-w-[1600px] xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]"}`}>
         {/* ── Prompt, verdict, explanation ──────────────────── */}
         <section className="flex flex-col gap-8 min-w-0">
@@ -650,6 +676,20 @@ export default function App() {
         </section>
 
       </main>
+      )}
+
+      {page !== "console" && (
+        <main className="bg-background min-h-[calc(100vh-80px)]">
+          <div className="mx-auto max-w-[1600px] px-gutter-desktop py-space-lg">
+            <React.Suspense fallback={<div className="py-20 text-center font-mono text-sm text-ink-3">Loading…</div>}>
+              {page === "library" && <PromptLibrary />}
+              {page === "audit" && <AuditLogs />}
+              {page === "keys" && <ApiKeys />}
+              {page === "analytics" && <AnalyticsDashboard />}
+            </React.Suspense>
+          </div>
+        </main>
+      )}
 
       {/* Edit modal */}
       {editing && (
