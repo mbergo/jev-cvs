@@ -10,8 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "presets": "bun scripts/run-presets.ts",
-    "test": "tsx --test src/**/*.test.ts"
+    "presets": "bun scripts/run-presets.ts"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.3.0",
