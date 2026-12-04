@@ -14,10 +14,10 @@ import {
 } from "./src/guardrails/evaluator";
 import {
   type ControlPlaneRule,
-  INITIAL_CONTROL_PLANE_RULES,
 } from "./src/data/controlPlaneRules";
 import { GUARDRAIL_TEST_FIXTURES } from "./src/guardrails/evaluator.test";
-import { runGuard, TYPESAFE_API_BASE, TYPESAFE_MODEL } from "./server/guard";
+import { MODEL_API_BASE, MODEL_API_KEY, MODEL_NAME, runGuard } from "./server/guard";
+import { DEFAULT_RULE_MODE, SERVER_RULES } from "./server/rules";
 import { GUARD_LOG_FILE, logError, logResult, newLogId } from "./server/guardLog";
 import { lastApiEvent, onGuardEvent, publishGuardEvent } from "./server/events";
 import { startGuardServer } from "./server/guardApi";
@@ -31,32 +31,23 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: "2mb" }));
 
-  // Endpoint 0: Live TypeSafe Endpoint Access & Models Check (No fallback)
+  // Endpoint 0: Live model endpoint access & models check (no fallback).
+  // The API key is optional: sent as a Bearer header only when configured.
   app.get("/api/typesafe-status", async (_req, res) => {
-    const key = process.env.TYPESAFE_API_KEY?.trim();
-    if (!key) {
-      res.status(401).json({
-        connected: false,
-        endpoint: `${TYPESAFE_API_BASE}/systemone`,
-        model: TYPESAFE_MODEL,
-        error: "TYPESAFE_API_KEY is not set in environment.",
-      });
-      return;
-    }
-
     try {
-      const modelsResp = await fetch(`${TYPESAFE_API_BASE}/models`, {
+      const modelsResp = await fetch(`${MODEL_API_BASE}/models`, {
         method: "GET",
-        headers: {
-          Authorization: `Bearer ${key}`,
-        },
+        headers: MODEL_API_KEY
+          ? { Authorization: `Bearer ${MODEL_API_KEY}` }
+          : {},
       });
       const rawBody = await modelsResp.text();
       if (!modelsResp.ok) {
         res.status(modelsResp.status).json({
           connected: false,
-          endpoint: `${TYPESAFE_API_BASE}/systemone`,
-          model: TYPESAFE_MODEL,
+          endpoint: `${MODEL_API_BASE}/systemone`,
+          model: MODEL_NAME,
+          defaultRuleMode: DEFAULT_RULE_MODE,
           error: `GET /v1/models returned HTTP ${modelsResp.status}: ${rawBody.slice(0, 200)}`,
         });
         return;
@@ -71,15 +62,17 @@ async function startServer() {
 
       res.json({
         connected: true,
-        endpoint: `${TYPESAFE_API_BASE}/systemone`,
-        model: TYPESAFE_MODEL,
+        endpoint: `${MODEL_API_BASE}/systemone`,
+        model: MODEL_NAME,
+        defaultRuleMode: DEFAULT_RULE_MODE,
         modelsData,
       });
     } catch (err: unknown) {
       res.status(502).json({
         connected: false,
-        endpoint: `${TYPESAFE_API_BASE}/systemone`,
-        model: TYPESAFE_MODEL,
+        endpoint: `${MODEL_API_BASE}/systemone`,
+        model: MODEL_NAME,
+        defaultRuleMode: DEFAULT_RULE_MODE,
         error:
           err instanceof Error
             ? err.message
@@ -149,7 +142,7 @@ async function startServer() {
       req.body?.rules
     )
       ? req.body.rules
-      : INITIAL_CONTROL_PLANE_RULES;
+      : SERVER_RULES;
 
     const logId = newLogId();
     const startedAt = Date.now();

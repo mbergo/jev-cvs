@@ -203,7 +203,55 @@ export default function App() {
   const presets = useMemo<PresetPromptItem[]>(() => [...buildRulePresets(rules), ...NEGATIVE_PRESET_PROMPTS], [rules]);
 
   useEffect(() => {
-    fetch("/api/typesafe-status").then((r) => r.json()).then(setStatus).catch(() => setStatus({ connected: false, model: "jev-latest", error: "unreachable" }));
+    fetch("/api/typesafe-status").then((r) => r.json()).then((s) => {
+      setStatus(s);
+      // GUARD_DEFAULT_MODE in the server's .env forces one enforcement state on
+      // all rules; mirror it so the switches show what the server actually runs.
+      const m = (s as { defaultRuleMode?: RuleEnforcementMode | null }).defaultRuleMode;
+      if (m === "Block" || m === "Detect" || m === "Ignore") {
+        setRules((prev) => prev.map((r) => ({ ...r, mode: m })));
+      }
+    }).catch(() => setStatus({ connected: false, model: "jev-latest", error: "unreachable" }));
+  }, []);
+
+  // Mirror guard API (:9090) traffic into the studio. The server broadcasts every
+  // evaluation on /api/events; events tagged source:"api" render exactly like a
+  // locally-run request. The studio's own calls arrive tagged "studio" and are
+  // skipped here, because evaluate() already showed them.
+  const lastApiLogId = useRef<string | null>(null);
+  useEffect(() => {
+    const es = new EventSource("/api/events");
+    const onGuard = (e: MessageEvent) => {
+      try {
+        const evt = JSON.parse(e.data as string) as {
+          source: string; logId: string; at: number; port: number; path: string;
+          prompt: string; durationMs: number; response: unknown;
+        };
+        if (evt.source !== "api") return;
+        if (evt.logId === lastApiLogId.current) return; // reconnect replays the last event
+        lastApiLogId.current = evt.logId;
+        const id = ++wireSeq.current;
+        setWire({
+          id,
+          startedAt: evt.at,
+          method: "POST",
+          url: evt.path,
+          origin: `${window.location.protocol}//${window.location.hostname}:${evt.port}`,
+          source: "api",
+          logId: evt.logId,
+          request: { id: evt.logId, prompt: evt.prompt },
+          status: 200,
+          ms: evt.durationMs,
+          response: evt.response,
+        });
+        setResult(evt.response as EvalResult);
+        setRunId((n) => n + 1);
+      } catch {
+        // malformed event: ignore
+      }
+    };
+    es.addEventListener("guard", onGuard);
+    return () => es.close();
   }, []);
 
   // Mirror guard API (:9090) traffic into the studio. The server broadcasts every

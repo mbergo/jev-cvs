@@ -21,13 +21,20 @@ import {
 } from "../src/guardrails/typesafe";
 import type { GuardLogFields } from "./guardLog";
 
-// Upstream model endpoint. Override with TYPESAFE_API_BASE in .env to point the
-// guard at a different host (region, proxy, local shim); trailing slashes are
-// tolerated. Default is the public TypeSafe API.
-export const TYPESAFE_API_BASE =
-  process.env.TYPESAFE_API_BASE?.trim().replace(/\/+$/, "") ||
-  "https://api.typesafe.ai/v1";
-export const TYPESAFE_MODEL = process.env.TYPESAFE_MODEL?.trim() || "jev-latest";
+// Model backend endpoint. Set MODEL_API_BASE in .env to point the guard at any
+// System One-compatible host (region, proxy, local shim); trailing slashes are
+// tolerated. Legacy TYPESAFE_* variable names are still read as a fallback.
+export const MODEL_API_BASE =
+  (process.env.MODEL_API_BASE ?? process.env.TYPESAFE_API_BASE)
+    ?.trim()
+    .replace(/\/+$/, "") || "https://api.typesafe.ai/v1";
+export const MODEL_NAME =
+  (process.env.MODEL_NAME ?? process.env.TYPESAFE_MODEL)?.trim() ||
+  "jev-latest";
+/** Optional: sent as "Authorization: Bearer <key>" only when set. */
+export const MODEL_API_KEY = (
+  process.env.MODEL_API_KEY ?? process.env.TYPESAFE_API_KEY
+)?.trim();
 
 /** log.format.md: prompts beyond this need the upstream long-context flag. */
 const LONG_CONTEXT_CHARS = 32_000;
@@ -79,10 +86,11 @@ function formatTypeSafeError(parsed: TypeSafeSystemOneResponse, rawText: string)
 }
 
 /**
- * Calls the real TypeSafe System One (Jev) non-regressive model endpoint directly.
- * Zero fallback: if TYPESAFE_API_KEY is missing or the API returns an error, it throws immediately.
+ * Calls the model backend's System One endpoint directly. The API key is
+ * optional: when MODEL_API_KEY is unset no Authorization header is sent.
+ * Throws on any backend error, no fallback.
  */
-async function callTypeSafeSystemOne(
+async function callSystemOne(
   state: unknown,
   questions: Record<string, unknown>,
   promptChars: number
@@ -91,18 +99,13 @@ async function callTypeSafeSystemOne(
   endpointUsed: string;
   statusCode: number;
 }> {
-  const typesafeKey = process.env.TYPESAFE_API_KEY?.trim();
-  if (!typesafeKey) {
-    throw new Error(
-      "TYPESAFE_API_KEY is missing from environment secrets. Configure TYPESAFE_API_KEY in Settings > Secrets and restart the server."
-    );
-  }
-
-  const endpoint = `${TYPESAFE_API_BASE}/systemone`;
+  const endpoint = `${MODEL_API_BASE}/systemone`;
   const headers: Record<string, string> = {
-    Authorization: `Bearer ${typesafeKey}`,
     "Content-Type": "application/json",
   };
+  if (MODEL_API_KEY) {
+    headers.Authorization = `Bearer ${MODEL_API_KEY}`;
+  }
   // Prompts are never cut (log.format.md); past 32k chars the upstream needs the flag.
   if (promptChars > LONG_CONTEXT_CHARS) {
     headers["TypeSafe-Danger-Zone-Long-Context"] = "true";
@@ -111,7 +114,7 @@ async function callTypeSafeSystemOne(
     method: "POST",
     headers,
     body: JSON.stringify({
-      model: TYPESAFE_MODEL,
+      model: MODEL_NAME,
       state,
       questions,
     }),
@@ -123,13 +126,13 @@ async function callTypeSafeSystemOne(
     parsed = JSON.parse(rawText) as TypeSafeSystemOneResponse;
   } catch {
     throw new Error(
-      `TypeSafe API (${endpoint}) returned non-JSON HTTP ${response.status}: ${rawText.slice(0, 240)}`
+      `Model API (${endpoint}) returned non-JSON HTTP ${response.status}: ${rawText.slice(0, 240)}`
     );
   }
 
   if (!response.ok) {
     throw new Error(
-      `TypeSafe API HTTP ${response.status} (${endpoint}): ${formatTypeSafeError(parsed, rawText)}`
+      `Model API HTTP ${response.status} (${endpoint}): ${formatTypeSafeError(parsed, rawText)}`
     );
   }
 
@@ -203,7 +206,7 @@ export async function runGuard(
   // Call the live TypeSafe System One API directly (throws on error, no fallback)
   const decisionsStart = performance.now();
   const { data: decisionResult, endpointUsed, statusCode } =
-    await callTypeSafeSystemOne(typesafeState, questionsPayload, rawPrompt.length);
+    await callSystemOne(typesafeState, questionsPayload, rawPrompt.length);
   const decisionsLatencyMs = Math.round(performance.now() - decisionsStart);
 
   const rawAnswers = decisionResult.answers ?? {};
@@ -336,7 +339,7 @@ export async function runGuard(
 
   const totalLatencyMs = Math.round(performance.now() - requestStart);
   const usage = decisionResult.usage;
-  const model = decisionResult.model ?? TYPESAFE_MODEL;
+  const model = decisionResult.model ?? MODEL_NAME;
 
   return {
     response: {
@@ -352,7 +355,7 @@ export async function runGuard(
       typesafeInternals: {
         endpoint: endpointUsed,
         httpStatus: statusCode,
-        requestedModel: TYPESAFE_MODEL,
+        requestedModel: MODEL_NAME,
         model,
         architecture:
           "TypeSafe System One (Jev Non-Autoregressive Decision Model)",
@@ -366,7 +369,7 @@ export async function runGuard(
         totalPipelineLatencyMs: totalLatencyMs,
         requestPayload: {
           endpoint: endpointUsed,
-          model: TYPESAFE_MODEL,
+          model: MODEL_NAME,
           statePreview: sanitizedPrompt,
           state: {
             ...typesafeState,

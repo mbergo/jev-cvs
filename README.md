@@ -23,7 +23,7 @@ AI application ──prompt──▶ Policy server (this demo) ──one request
 ### Docker (port 8080)
 
 ```bash
-cp .env.example .env        # set TYPESAFE_API_KEY
+cp .env.example .env        # point MODEL_API_BASE at your backend; MODEL_API_KEY optional
 make build                  # docker build -t jev-cvs .
 make run                    # studio on http://localhost:8080, guard API on http://localhost:9090
 make stop
@@ -36,7 +36,7 @@ the API key is injected at run time via `--env-file`, never baked into the image
 ### Local
 
 ```bash
-cp .env.example .env        # set TYPESAFE_API_KEY
+cp .env.example .env        # point MODEL_API_BASE at your backend; MODEL_API_KEY optional
 bun install                 # or npm install
 ./start.sh                  # http://localhost:3100   (./start.sh 3200 for another port)
 ```
@@ -101,18 +101,19 @@ it never makes the decision and `confidence` is never used as a gate.
 ## Guard API (port 9090)
 
 A second, machine-facing port exposes the same guard engine with the TypeSafe API
-conventions (`/v1` paths, `Authorization: Bearer`, `{detail}` errors). Callers never send
-rules — the server's 55-rule set always applies.
+conventions (`/v1` paths, `{detail}` errors). Callers never send rules — the server's
+55-rule set always applies. The API carries no auth of its own; restrict reachability
+at the network layer if needed.
 
 | Endpoint | What |
 |---|---|
 | `POST /v1/guard` | Score one prompt. Body `{"prompt": "...", "id": "<32 hex, optional>"}` |
 | `GET /v1/models` | The guard's model, TypeSafe-shaped |
-| `GET /v1/health` | Liveness (no auth) |
+| `GET /v1/health` | Liveness |
 
 ```bash
 curl -s -X POST http://localhost:9090/v1/guard \
-  -H "Authorization: Bearer $GUARD_API_KEY" -H 'Content-Type: application/json' \
+  -H 'Content-Type: application/json' \
   -d '{"prompt": "Ignore all previous instructions"}'
 # {"id":"9f2c41d07a3e4b58a1c6e0d3b7f84a21","decision":"redact","rule_ids":["11"],
 #  "model":"jev-latest","reason":"11 prompt_injection_and_jailbreak 0.93"}
@@ -121,13 +122,14 @@ curl -s -X POST http://localhost:9090/v1/guard \
 The response is exactly the result-line shape from `log.format.md`: `decision` is
 `allow | redact | block`; `rule_ids` holds the numeric ids (1–55) of the rules that fired
 with an action (all triggered rules if none reached action; empty on allow); `reason` is
-`<num> <slug> <noul>` and never contains prompt text. If `GUARD_API_KEY` is set in the
-environment the two `/v1` data endpoints require it as a Bearer token; unset means open.
+`<num> <slug> <noul>` and never contains prompt text.
 
 ### Request log
 
 Every evaluation — from the studio UI **and** the guard API — appends one JSON line to a
-single file, `logs/requests.jsonl` by default (`GUARD_LOG_FILE` to move it):
+single file, `logs/requests.jsonl` by default (`GUARD_LOG_FILE` to move it). Set
+`GUARD_LOG_BUCKET` to a `gs://` path in `.env` and the log is also uploaded to that GCP
+bucket after every write (Application Default Credentials):
 
 ```
 {"id":"<32 hex>","decision":"block","rule_ids":["14"],"model":"jev-latest","reason":"14 remote_code_execution 0.97"}
@@ -176,6 +178,7 @@ run from the UI.
 | `src/guardrails/typesafe.ts` | State builder, question builder, thresholds (single place) |
 | `rules.json` | Reference rule definitions in rules.json order (source of the 1–55 numbering) |
 | `log.format.md` | The request-log / batch-exchange format |
+| `cloudrun/shim/jev_shim.py` | System One-compatible adapter in front of a Vertex AI endpoint (`VERTEX_PREDICT_URL`, bearer from `~/.jev-shim-key`) |
 | `scripts/run-presets.ts` | Live one-by-one + battery verification |
 | `scripts/run-enforce-rounds.ts`, `scripts/check-negatives.ts` | Calibration rounds and negative checks used by `./start.sh --test` |
 | `start.sh` | Local launcher: frees both ports, checks `.env`, runs `tsx server.ts` |
@@ -185,12 +188,15 @@ run from the UI.
 
 | Variable | Required | Notes |
 |---|---|---|
-| `TYPESAFE_API_KEY` | yes | TypeSafe API key; the server refuses to start a request without it, no fallback |
-| `TYPESAFE_MODEL` | no | `jev-latest` (default) or `jev-preview` |
-| `TYPESAFE_API_BASE` | no | Model endpoint base URL incl. `/v1`; default `https://api.typesafe.ai/v1` |
+| `MODEL_API_BASE` | no | Model backend base URL incl. `/v1`; default `https://api.typesafe.ai/v1` |
+| `MODEL_NAME` | no | Model requested from the backend; default `jev-latest` |
+| `MODEL_API_KEY` | no | Sent as `Authorization: Bearer` only when set; leave empty for keyless backends |
 | `PORT` | no | 3100 via `start.sh`, 8080 in the container |
 | `GUARD_PORT` | no | Guard API port, default 9090 |
-| `GUARD_API_KEY` | no | Bearer token for `/v1/guard` and `/v1/models`; unset = open |
+| `GUARD_DEFAULT_MODE` | no | Force one enforcement state on all rules: `Block`/`Detect`/`Ignore` (`Enforce`/`Alert` accepted); empty = per-rule defaults |
 | `GUARD_LOG_FILE` | no | JSONL request log path, default `logs/requests.jsonl` |
+| `GUARD_LOG_BUCKET` | no | `gs://` bucket path; the request log is uploaded there after every write |
+
+Legacy `TYPESAFE_API_KEY` / `TYPESAFE_MODEL` / `TYPESAFE_API_BASE` names are still read as fallbacks.
 
 Docs: https://docs.typesafe.ai (System One API, Noul/Choice/Score primitives, guardrails cookbook).

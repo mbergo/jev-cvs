@@ -6,7 +6,7 @@
 #   ./start.sh --test     → serve, run the enforce-mode calibration, then stop
 #   ./start.sh --test 3200
 #
-# Needs TYPESAFE_API_KEY in .env (gitignored).
+# Needs .env (see .env.example); the model API key is optional.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -43,9 +43,10 @@ free_port() {
 free_port "$PORT"
 free_port "$GUARD_PORT"
 
-[[ -f .env ]] || { echo "start.sh: .env not found — TYPESAFE_API_KEY is required" >&2; exit 1; }
-grep -q '^TYPESAFE_API_KEY=".\+"' .env || {
-  echo "start.sh: TYPESAFE_API_KEY is empty in .env" >&2; exit 1; }
+[[ -f .env ]] || { echo "start.sh: .env not found — cp .env.example .env" >&2; exit 1; }
+# The model API key is optional (MODEL_API_KEY, legacy TYPESAFE_API_KEY): only warn.
+grep -Eq '^(MODEL_API_KEY|TYPESAFE_API_KEY)=".+"' .env ||
+  echo "start.sh: no model API key in .env — requests go out without Authorization" >&2
 
 # server.ts imports fixtures from evaluator.test.ts, which bun refuses to load
 # outside its test runner — tsx is the supported entrypoint here.
