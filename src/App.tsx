@@ -203,7 +203,15 @@ export default function App() {
   const presets = useMemo<PresetPromptItem[]>(() => [...buildRulePresets(rules), ...NEGATIVE_PRESET_PROMPTS], [rules]);
 
   useEffect(() => {
-    fetch("/api/typesafe-status").then((r) => r.json()).then(setStatus).catch(() => setStatus({ connected: false, model: "jev-latest", error: "unreachable" }));
+    fetch("/api/typesafe-status").then((r) => r.json()).then((s) => {
+      setStatus(s);
+      // GUARD_DEFAULT_MODE in the server's .env forces one enforcement state on
+      // all rules; mirror it so the switches show what the server actually runs.
+      const m = (s as { defaultRuleMode?: RuleEnforcementMode | null }).defaultRuleMode;
+      if (m === "Block" || m === "Detect" || m === "Ignore") {
+        setRules((prev) => prev.map((r) => ({ ...r, mode: m })));
+      }
+    }).catch(() => setStatus({ connected: false, model: "jev-latest", error: "unreachable" }));
   }, []);
 
   // Mirror guard API (:9090) traffic into the studio. The server broadcasts every

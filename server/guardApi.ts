@@ -1,48 +1,24 @@
-import crypto from "crypto";
 import express from "express";
 import http from "http";
 import { z } from "zod";
-import { INITIAL_CONTROL_PLANE_RULES } from "../src/data/controlPlaneRules";
+import { SERVER_RULES } from "./rules";
 import { publishGuardEvent } from "./events";
 import { logError, logResult, newLogId } from "./guardLog";
-import { runGuard, TYPESAFE_MODEL } from "./guard";
+import { runGuard, MODEL_NAME } from "./guard";
 
 /**
  * The machine-facing guard API on its own port, aligned with the TypeSafe API
- * conventions (docs.typesafe.ai): /v1 paths, Bearer auth, {detail} errors.
+ * conventions (docs.typesafe.ai): /v1 paths, {detail} errors. No auth of its
+ * own — restrict reachability at the network layer if needed.
  *
- *   GET  /v1/health  → {status, model}            (no auth; for health checks)
+ *   GET  /v1/health  → {status, model}
  *   GET  /v1/models  → TypeSafe-shaped model list
  *   POST /v1/guard   → {id, decision, rule_ids, model, reason}
  *                       (the result-line shape from log.format.md)
  *
  * Callers never send rules: the server's 55-rule set always applies.
- * If GUARD_API_KEY is unset the API is open.
  */
 export const GUARD_PORT = Number(process.env.GUARD_PORT ?? 9090);
-
-const GUARD_API_KEY = process.env.GUARD_API_KEY?.trim();
-
-const sha256 = (s: string) => crypto.createHash("sha256").update(s).digest();
-
-function bearerAuth(
-  req: express.Request,
-  res: express.Response,
-  next: express.NextFunction
-): void {
-  if (!GUARD_API_KEY) {
-    next();
-    return;
-  }
-  const header = req.get("authorization") ?? "";
-  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  // Hash both sides so lengths always match and the compare leaks no timing.
-  if (token && crypto.timingSafeEqual(sha256(token), sha256(GUARD_API_KEY))) {
-    next();
-    return;
-  }
-  res.status(401).json({ detail: "Invalid or missing bearer token." });
-}
 
 const GuardRequestSchema = z.object({
   id: z
@@ -58,17 +34,17 @@ export function createGuardApp(): express.Express {
   app.use(express.json({ limit: "10mb" }));
 
   app.get("/v1/health", (_req, res) => {
-    res.json({ status: "ok", model: TYPESAFE_MODEL });
+    res.json({ status: "ok", model: MODEL_NAME });
   });
 
-  app.get("/v1/models", bearerAuth, (_req, res) => {
+  app.get("/v1/models", (_req, res) => {
     res.json({
       object: "list",
-      data: [{ id: TYPESAFE_MODEL, object: "model" }],
+      data: [{ id: MODEL_NAME, object: "model" }],
     });
   });
 
-  app.post("/v1/guard", bearerAuth, async (req, res) => {
+  app.post("/v1/guard", async (req, res) => {
     const parsed = GuardRequestSchema.safeParse(req.body);
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
@@ -87,7 +63,7 @@ export function createGuardApp(): express.Express {
     const startedAt = Date.now();
     const t0 = performance.now();
     try {
-      const result = await runGuard(prompt, INITIAL_CONTROL_PLANE_RULES);
+      const result = await runGuard(prompt, SERVER_RULES);
       const durationMs = Math.round(performance.now() - t0);
       logResult({ id, ...result.log });
       publishGuardEvent({

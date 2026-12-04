@@ -7,7 +7,7 @@
 #   docker build -t jev-cvs .
 #   docker run --rm -p 8080:8080 -p 9090:9090 --env-file .env jev-cvs
 #
-# TYPESAFE_API_KEY is read from the environment at runtime; it is never baked in.
+# MODEL_API_KEY (optional) is read from the environment at runtime; it is never baked in.
 FROM node:22-slim
 
 ENV NODE_ENV=development \

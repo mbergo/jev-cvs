@@ -1,13 +1,13 @@
 # TypeSafe Guardrail Studio — container workflow.
 #
 #   make build   build the image
-#   make run     start it on http://localhost:8080 (needs .env with TYPESAFE_API_KEY)
+#   make run     start it on http://localhost:8080 (needs .env, see .env.example)
 #   make stop    stop and remove the container
 #   make logs    follow the container log
 #   make restart stop + run
 #   make status  is it up, and can it reach api.typesafe.ai?
 #
-#   make cloud        Cloud Run: enable APIs, put TYPESAFE_API_KEY in Secret Manager,
+#   make cloud        Cloud Run: enable APIs, put MODEL_API_KEY in Secret Manager,
 #                     build from source and deploy — prints the URL (needs gcloud + .env)
 #   make cloud-url    print the service URL
 #   make cloud-logs   tail the service log
@@ -26,7 +26,7 @@ ENV_FILE   ?= .env
 SERVICE   ?= jev-cvs
 REGION    ?= us-central1
 PROJECT   ?= $(shell gcloud config get-value project 2>/dev/null)
-SECRET    ?= typesafe-api-key
+SECRET    ?= model-api-key
 PUBLIC    ?= 1
 AUTH_FLAG  = $(if $(filter 1,$(PUBLIC)),--allow-unauthenticated,--no-allow-unauthenticated)
 
@@ -57,7 +57,7 @@ status:
 	@echo
 
 $(ENV_FILE):
-	$(error $(ENV_FILE) not found — cp .env.example .env and set TYPESAFE_API_KEY)
+	$(error $(ENV_FILE) not found — cp .env.example .env)
 
 # ---------------------------------------------------------------------------
 # Cloud Run
@@ -69,8 +69,8 @@ cloud: $(ENV_FILE)
 	@test -n "$(PROJECT)" || { echo "no GCP project: PROJECT=<id> make cloud, or gcloud config set project <id>"; exit 1; }
 	@echo "project=$(PROJECT) region=$(REGION) service=$(SERVICE)"
 	gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com --project $(PROJECT)
-	@key=$$(grep -E '^TYPESAFE_API_KEY=' $(ENV_FILE) | head -1 | cut -d= -f2- | tr -d '"'); \
-	  test -n "$$key" -a "$$key" != "MY_TYPESAFE_API_KEY" || { echo "TYPESAFE_API_KEY not set in $(ENV_FILE)"; exit 1; }; \
+	@key=$$(grep -E '^(MODEL_API_KEY|TYPESAFE_API_KEY)=' $(ENV_FILE) | head -1 | cut -d= -f2- | tr -d '"'); \
+	  test -n "$$key" -a "$$key" != "" || { echo "no model API key set in $(ENV_FILE)"; exit 1; }; \
 	  if gcloud secrets describe $(SECRET) --project $(PROJECT) >/dev/null 2>&1; then \
 	    printf '%s' "$$key" | gcloud secrets versions add $(SECRET) --data-file=- --project $(PROJECT); \
 	  else \
@@ -81,7 +81,7 @@ cloud: $(ENV_FILE)
 	    --member="serviceAccount:$$num-compute@developer.gserviceaccount.com" \
 	    --role=roles/secretmanager.secretAccessor --quiet >/dev/null
 	gcloud run deploy $(SERVICE) --source . --project $(PROJECT) --region $(REGION) --port 8080 \
-	  --set-secrets TYPESAFE_API_KEY=$(SECRET):latest \
+	  --set-secrets MODEL_API_KEY=$(SECRET):latest \
 	  --set-env-vars NODE_ENV=development,DISABLE_HMR=true \
 	  --cpu 1 --memory 1Gi --min-instances 0 --max-instances 3 --timeout 60 $(AUTH_FLAG)
 	@$(MAKE) --no-print-directory cloud-url

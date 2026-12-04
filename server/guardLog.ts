@@ -2,6 +2,7 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { Storage } from "@google-cloud/storage";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -13,12 +14,57 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
  *   {"id":"<32 hex>","error":"<short message>"}
  *
  * Never contains prompt text, sanitizedEndUserOutput or rawAnswers.
+ *
+ * Destination: always the local file below; when GUARD_LOG_BUCKET is set in .env
+ * (a gs:// path), the file is also uploaded there after each append (debounced),
+ * since GCS objects cannot be appended to. Auth is Application Default
+ * Credentials (the service account on Cloud Run, `gcloud auth application-default
+ * login` locally).
  */
 export const GUARD_LOG_FILE = path.resolve(
   __dirname,
   "..",
   process.env.GUARD_LOG_FILE?.trim() || "logs/requests.jsonl"
 );
+
+/** gs://bucket[/path[/object.jsonl]] — bare bucket or trailing slash gets requests.jsonl. */
+function parseBucketPath(
+  raw: string | undefined
+): { bucket: string; object: string } | null {
+  const v = raw?.trim();
+  if (!v) return null;
+  const m = /^gs:\/\/([^/]+)\/?(.*)$/.exec(v);
+  if (!m) {
+    console.error(`GUARD_LOG_BUCKET must look like gs://bucket/path — got "${v}"`);
+    return null;
+  }
+  const object =
+    !m[2] || m[2].endsWith("/")
+      ? `${m[2] ?? ""}${path.basename(GUARD_LOG_FILE)}`
+      : m[2];
+  return { bucket: m[1], object };
+}
+
+const GCS_TARGET = parseBucketPath(process.env.GUARD_LOG_BUCKET);
+let storage: Storage | null = null;
+let uploadTimer: NodeJS.Timeout | null = null;
+
+function scheduleBucketUpload(): void {
+  if (!GCS_TARGET || uploadTimer) return;
+  uploadTimer = setTimeout(() => {
+    uploadTimer = null;
+    storage ??= new Storage();
+    storage
+      .bucket(GCS_TARGET.bucket)
+      .upload(GUARD_LOG_FILE, { destination: GCS_TARGET.object })
+      .catch((err: unknown) => {
+        console.error(
+          `guard log upload to gs://${GCS_TARGET.bucket}/${GCS_TARGET.object} failed:`,
+          err instanceof Error ? err.message : err
+        );
+      });
+  }, 2000);
+}
 
 /** The log-facing summary of one evaluation (everything but the id). */
 export interface GuardLogFields {
@@ -41,16 +87,17 @@ let queue: Promise<void> = Promise.resolve();
 
 function append(line: Record<string, unknown>): void {
   queue = queue
-    .then(() => {
+    .then(async () => {
       if (!dirReady) {
         fs.mkdirSync(path.dirname(GUARD_LOG_FILE), { recursive: true });
         dirReady = true;
       }
-      return fs.promises.appendFile(
+      await fs.promises.appendFile(
         GUARD_LOG_FILE,
         JSON.stringify(line) + "\n",
         "utf8"
       );
+      scheduleBucketUpload();
     })
     .catch((err: unknown) => {
       console.error(`guard log write failed (${GUARD_LOG_FILE}):`, err);
