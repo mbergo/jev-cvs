@@ -16,10 +16,11 @@
 #   PROJECT=my-gcp-project REGION=us-central1 make cloud   (PROJECT defaults to gcloud's)
 #   PUBLIC=0 make cloud                                     (require IAM auth instead of public)
 
-IMAGE     ?= jev-cvs
-CONTAINER ?= jev-cvs
-PORT      ?= 8080
-ENV_FILE  ?= .env
+IMAGE      ?= jev-cvs
+CONTAINER  ?= jev-cvs
+PORT       ?= 8080
+GUARD_PORT ?= 9090
+ENV_FILE   ?= .env
 
 # Cloud Run
 SERVICE   ?= jev-cvs
@@ -36,8 +37,9 @@ build:
 
 run: $(ENV_FILE)
 	@docker rm -f $(CONTAINER) >/dev/null 2>&1 || true
-	docker run -d --name $(CONTAINER) -p $(PORT):8080 --env-file $(ENV_FILE) $(IMAGE)
+	docker run -d --name $(CONTAINER) -p $(PORT):8080 -p $(GUARD_PORT):9090 --env-file $(ENV_FILE) $(IMAGE)
 	@echo "TypeSafe Guardrail Studio → http://localhost:$(PORT)"
+	@echo "Guard API              → http://localhost:$(GUARD_PORT)/v1/guard"
 
 stop:
 	@docker rm -f $(CONTAINER) >/dev/null 2>&1 && echo "stopped $(CONTAINER)" || echo "$(CONTAINER) was not running"
@@ -51,12 +53,16 @@ status:
 	@docker ps --filter name=^/$(CONTAINER)$$ --format 'container: {{.Status}}' || true
 	@curl -sf -m 5 http://localhost:$(PORT)/api/typesafe-status | head -c 200 || echo "api: not reachable on :$(PORT)"
 	@echo
+	@curl -sf -m 5 http://localhost:$(GUARD_PORT)/v1/health || echo "guard api: not reachable on :$(GUARD_PORT)"
+	@echo
 
 $(ENV_FILE):
 	$(error $(ENV_FILE) not found — cp .env.example .env and set TYPESAFE_API_KEY)
 
 # ---------------------------------------------------------------------------
 # Cloud Run
+# NOTE: Cloud Run routes a single port (8080) per container, so the guard API
+# on :9090 is not reachable there — use `make run` (docker) for the two-port setup.
 # ---------------------------------------------------------------------------
 
 cloud: $(ENV_FILE)

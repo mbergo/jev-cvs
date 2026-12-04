@@ -6,6 +6,12 @@ export interface WireEntry {
   startedAt: number;
   method: "POST";
   url: string;
+  /** Display origin; defaults to the browser's own origin (studio calls). */
+  origin?: string;
+  /** Where the request came from: the studio itself or the guard API port. */
+  source?: "studio" | "api";
+  /** 32-hex id this request was logged under in the JSONL request log. */
+  logId?: string;
   request: unknown;
   status?: number;
   ms?: number;
@@ -104,8 +110,9 @@ export default function LiveWire({ entry }: { entry: WireEntry | null }) {
           {entry && side === "TX" && (
             <>
               <span className="text-ink-3">#{entry.id} {clock(entry.startedAt)} · </span>
-              <span className="text-allow">{entry.method}</span> <span className="text-ink">{origin}{entry.url}</span>
-              <span className="text-ink-3"> · {sizeOf(entry.request)} · prompt + {req?.rules?.length ?? 0} rules</span>
+              {entry.source === "api" && <span className="text-review font-semibold">API </span>}
+              <span className="text-allow">{entry.method}</span> <span className="text-ink">{entry.origin ?? origin}{entry.url}</span>
+              <span className="text-ink-3"> · {sizeOf(entry.request)} · {req?.rules ? `prompt + ${req.rules.length} rules` : "prompt · server rules"}{entry.logId ? ` · log ${entry.logId.slice(0, 8)}…` : ""}</span>
             </>
           )}
           {entry && side === "RX" && (
