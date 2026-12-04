@@ -178,6 +178,7 @@ run from the UI.
 | `src/guardrails/typesafe.ts` | State builder, question builder, thresholds (single place) |
 | `rules.json` | Reference rule definitions in rules.json order (source of the 1–55 numbering) |
 | `log.format.md` | The request-log / batch-exchange format |
+| `cloudrun/shim/jev_shim.py` | System One-compatible adapter in front of a Vertex AI endpoint (`VERTEX_PREDICT_URL`, bearer from `~/.jev-shim-key`) |
 | `scripts/run-presets.ts` | Live one-by-one + battery verification |
 | `scripts/run-enforce-rounds.ts`, `scripts/check-negatives.ts` | Calibration rounds and negative checks used by `./start.sh --test` |
 | `start.sh` | Local launcher: frees both ports, checks `.env`, runs `tsx server.ts` |
