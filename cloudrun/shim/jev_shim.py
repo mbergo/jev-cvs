@@ -148,9 +148,10 @@ def _label_probs(pred: Any, labels: List[str]) -> Tuple[List[float], int, str]:
     return [1 / len(labels)] * len(labels), out_tok, "none"
 
 
-# Concurrency 1: on this vLLM build, concurrent requests to the block-diffusion model are batched
-# into shared canvases and flip answers (SSN rule: 0.9999 alone -> 0.0 at concurrency 8).
-_sem = asyncio.Semaphore(int(os.getenv("JEV_CONCURRENCY", "1")))
+# Default concurrency 100. Caveat: on an earlier vLLM build, concurrent requests to the
+# block-diffusion model were batched into shared canvases and flipped answers (SSN rule:
+# 0.9999 alone -> 0.0 at concurrency 8). If that reappears, run with JEV_CONCURRENCY=1.
+_sem = asyncio.Semaphore(int(os.getenv("JEV_CONCURRENCY", "100")))
 
 
 async def _post(inst: Dict[str, Any]) -> httpx.Response:
