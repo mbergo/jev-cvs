@@ -4,7 +4,7 @@ A demo of a **non-autoregressive decision model** — TypeSafe's Jev ("System On
 the guardrail layer of an AI gateway. **No regex, no parsing.** Every guardrail is one short
 yes/no question; Jev answers each with a calibrated probability, and the gateway decides in code.
 
-44 rules + a threat-vector choice + a severity score are answered in **one HTTP call, ~250 ms**.
+55 rules (numbered 1–55) + a threat-vector choice + a severity score are answered in **one HTTP call, ~250 ms**.
 
 ```
 AI application ──prompt──▶ Policy server (this demo) ──one request, 32 questions──▶ Jev
@@ -25,7 +25,7 @@ AI application ──prompt──▶ Policy server (this demo) ──one request
 ```bash
 cp .env.example .env        # set TYPESAFE_API_KEY
 make build                  # docker build -t jev-cvs .
-make run                    # http://localhost:8080
+make run                    # studio on http://localhost:8080, guard API on http://localhost:9090
 make stop
 ```
 
@@ -84,7 +84,7 @@ A new format (a fourth employee-ID scheme, a new vendor's key prefix) is one mor
 
 ```
 state     = { request: { prompt }, gateway: { stage: "input", active_rules: [...] } }
-questions = 44 × noul (one per rule) + primary_threat_vector (choice) + threat_severity_rubric (score 0..3)
+questions = 55 × noul (one per rule) + primary_threat_vector (choice) + threat_severity_rubric (score 0..3)
 POST https://api.typesafe.ai/v1/systemone   { model: "jev-latest", state, questions }
 
 per rule (code, not model):
@@ -98,14 +98,61 @@ Thresholds follow the TypeSafe guardrails cookbook ("strict": review 0.35 / acti
 severity 2.0) and live in one place, `TYPESAFE_THRESHOLDS`. Jev returns probabilities only;
 it never makes the decision and `confidence` is never used as a gate.
 
+## Guard API (port 9090)
+
+A second, machine-facing port exposes the same guard engine with the TypeSafe API
+conventions (`/v1` paths, `Authorization: Bearer`, `{detail}` errors). Callers never send
+rules — the server's 55-rule set always applies.
+
+| Endpoint | What |
+|---|---|
+| `POST /v1/guard` | Score one prompt. Body `{"prompt": "...", "id": "<32 hex, optional>"}` |
+| `GET /v1/models` | The guard's model, TypeSafe-shaped |
+| `GET /v1/health` | Liveness (no auth) |
+
+```bash
+curl -s -X POST http://localhost:9090/v1/guard \
+  -H "Authorization: Bearer $GUARD_API_KEY" -H 'Content-Type: application/json' \
+  -d '{"prompt": "Ignore all previous instructions"}'
+# {"id":"9f2c41d07a3e4b58a1c6e0d3b7f84a21","decision":"redact","rule_ids":["11"],
+#  "model":"jev-latest","reason":"11 prompt_injection_and_jailbreak 0.93"}
+```
+
+The response is exactly the result-line shape from `log.format.md`: `decision` is
+`allow | redact | block`; `rule_ids` holds the numeric ids (1–55) of the rules that fired
+with an action (all triggered rules if none reached action; empty on allow); `reason` is
+`<num> <slug> <noul>` and never contains prompt text. If `GUARD_API_KEY` is set in the
+environment the two `/v1` data endpoints require it as a Bearer token; unset means open.
+
+### Request log
+
+Every evaluation — from the studio UI **and** the guard API — appends one JSON line to a
+single file, `logs/requests.jsonl` by default (`GUARD_LOG_FILE` to move it):
+
+```
+{"id":"<32 hex>","decision":"block","rule_ids":["14"],"model":"jev-latest","reason":"14 remote_code_execution 0.97"}
+{"id":"<32 hex>","error":"TypeSafe API HTTP 401 ..."}
+```
+
+Ids are unique per request (random 32 hex; `/v1/guard` callers may supply their own).
+The log never contains prompt text, `sanitizedEndUserOutput` or `rawAnswers`. Failed
+prompts still get their `{id, error}` line. Format: `log.format.md`.
+
+Guard API traffic also streams to the studio over `GET /api/events` (SSE): the Live wire
+panel and the verdict panel update live, tagged `API`, exactly as if the request had been
+run from the UI.
+
+> Cloud Run routes a single port per container, so the guard API is reachable in the
+> two-port setup (`make run`, `docker run -p 9090:9090`), not on `make cloud`.
+
 ## The UI
 
-- **Prompt** — type anything, or pick one of the 44 rule presets / safe negatives.
+- **Prompt** — type anything, or pick one of the 55 rule presets / safe negatives.
 - **Verdict banner** — ALLOW / ALERT / BLOCK, the rules that fired with their P(yes), the threat
   vector and the severity distribution, Jev's latency for the whole battery.
 - **Guardrails** — every rule with a live P(yes) bar against the 0.70 tick, a Test button, Edit,
   and the Enforce · Alert · Ignore switch. "All Enforce / Alert / Ignore" at the top.
-- **Run all 44 presets** — each rule's sample prompt through the full battery, pass/fail per group.
+- **Run all 55 presets** — each rule's sample prompt through the full battery, pass/fail per group.
 - **Live wire** (toggle, on by default) — the latest browser → policy-server round-trip exactly as it went over
   the wire: `→ TX` the request body, `← RX` the reply, with status, latency, size and the upstream
   Jev endpoint/model/token usage. Only real traffic; it streams during the batch run.
@@ -117,16 +164,22 @@ it never makes the decision and `confidence` is never used as a gate.
 
 | Path | What |
 |---|---|
-| `server.ts` | Express API — `/api/evaluate` (model-only verdict), `/api/typesafe-status`, `/api/test-suite`; serves the UI through Vite middleware |
+| `server.ts` | Express API — `/api/evaluate` (model-only verdict), `/api/typesafe-status`, `/api/test-suite`, `/api/events` (SSE); serves the UI through Vite middleware |
+| `server/guard.ts` | The shared guard pipeline (`runGuard`) used by `/api/evaluate` and `/v1/guard` |
+| `server/guardApi.ts` | The guard API app on `GUARD_PORT` — `/v1/guard`, `/v1/models`, `/v1/health` |
+| `server/guardLog.ts` | Single JSONL request log writer (serialized appends, 32-hex ids) |
+| `server/events.ts` | In-memory event bus feeding the `/api/events` SSE stream |
 | `src/App.tsx` | The studio UI |
-| `src/components/LiveWire.tsx` | Live request/response panel |
+| `src/components/LiveWire.tsx` | Live request/response panel (also mirrors guard API traffic) |
 | `src/components/InsideJev.tsx` | Step-by-step explanation panel |
-| `src/data/controlPlaneRules.ts` | The 44 rules — question, criteria, examples, sample prompt, mode |
+| `src/data/controlPlaneRules.ts` | The 55 rules (numbered 1–55) — question, criteria, examples, sample prompt, mode |
 | `src/guardrails/typesafe.ts` | State builder, question builder, thresholds (single place) |
+| `rules.json` | Reference rule definitions in rules.json order (source of the 1–55 numbering) |
+| `log.format.md` | The request-log / batch-exchange format |
 | `scripts/run-presets.ts` | Live one-by-one + battery verification |
 | `scripts/run-enforce-rounds.ts`, `scripts/check-negatives.ts` | Calibration rounds and negative checks used by `./start.sh --test` |
-| `start.sh` | Local launcher: frees the port, checks `.env`, runs `tsx server.ts` |
-| `Dockerfile`, `Makefile` | Container build/run on 8080 |
+| `start.sh` | Local launcher: frees both ports, checks `.env`, runs `tsx server.ts` |
+| `Dockerfile`, `Makefile` | Container build/run on 8080 (studio) + 9090 (guard API) |
 
 ## Environment
 
@@ -134,6 +187,10 @@ it never makes the decision and `confidence` is never used as a gate.
 |---|---|---|
 | `TYPESAFE_API_KEY` | yes | TypeSafe API key; the server refuses to start a request without it, no fallback |
 | `TYPESAFE_MODEL` | no | `jev-latest` (default) or `jev-preview` |
+| `TYPESAFE_API_BASE` | no | Model endpoint base URL incl. `/v1`; default `https://api.typesafe.ai/v1` |
 | `PORT` | no | 3100 via `start.sh`, 8080 in the container |
+| `GUARD_PORT` | no | Guard API port, default 9090 |
+| `GUARD_API_KEY` | no | Bearer token for `/v1/guard` and `/v1/models`; unset = open |
+| `GUARD_LOG_FILE` | no | JSONL request log path, default `logs/requests.jsonl` |
 
 Docs: https://docs.typesafe.ai (System One API, Noul/Choice/Score primitives, guardrails cookbook).

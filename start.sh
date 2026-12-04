@@ -20,22 +20,28 @@ for arg in "$@"; do
 done
 
 PORT="${PORT:-3100}"
+GUARD_PORT="${GUARD_PORT:-9090}"
 ROUNDS="${ROUNDS:-3}"
 
-# Free the port: an older instance left running would just fail with EADDRINUSE.
-if pids=$(lsof -t -i :"$PORT" -sTCP:LISTEN 2>/dev/null) && [[ -n "$pids" ]]; then
-  echo "start.sh: port $PORT busy (pid $pids) — stopping it"
-  kill $pids 2>/dev/null || true
-  for _ in $(seq 1 10); do
-    lsof -t -i :"$PORT" -sTCP:LISTEN >/dev/null 2>&1 || break
-    sleep 1
-  done
-  if lsof -t -i :"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
-    echo "start.sh: port $PORT still busy, forcing" >&2
-    kill -9 $(lsof -t -i :"$PORT" -sTCP:LISTEN) 2>/dev/null || true
-    sleep 1
+# Free a port: an older instance left running would just fail with EADDRINUSE.
+free_port() {
+  local port="$1"
+  if pids=$(lsof -t -i :"$port" -sTCP:LISTEN 2>/dev/null) && [[ -n "$pids" ]]; then
+    echo "start.sh: port $port busy (pid $pids) — stopping it"
+    kill $pids 2>/dev/null || true
+    for _ in $(seq 1 10); do
+      lsof -t -i :"$port" -sTCP:LISTEN >/dev/null 2>&1 || break
+      sleep 1
+    done
+    if lsof -t -i :"$port" -sTCP:LISTEN >/dev/null 2>&1; then
+      echo "start.sh: port $port still busy, forcing" >&2
+      kill -9 $(lsof -t -i :"$port" -sTCP:LISTEN) 2>/dev/null || true
+      sleep 1
+    fi
   fi
-fi
+}
+free_port "$PORT"
+free_port "$GUARD_PORT"
 
 [[ -f .env ]] || { echo "start.sh: .env not found — TYPESAFE_API_KEY is required" >&2; exit 1; }
 grep -q '^TYPESAFE_API_KEY=".\+"' .env || {
@@ -43,7 +49,7 @@ grep -q '^TYPESAFE_API_KEY=".\+"' .env || {
 
 # server.ts imports fixtures from evaluator.test.ts, which bun refuses to load
 # outside its test runner — tsx is the supported entrypoint here.
-run_server() { PORT="$PORT" npx tsx server.ts; }
+run_server() { PORT="$PORT" GUARD_PORT="$GUARD_PORT" npx tsx server.ts; }
 
 wait_for_api() {
   for _ in $(seq 1 40); do
@@ -67,5 +73,6 @@ if [[ "$MODE" == "test" ]]; then
 fi
 
 echo "TypeSafe Guardrail Studio → http://localhost:$PORT"
+echo "Guard API              → http://localhost:$GUARD_PORT/v1/guard"
 exec_server() { run_server; }
 exec_server

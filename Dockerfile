@@ -5,13 +5,14 @@
 # this is a demo, not a production build.
 #
 #   docker build -t jev-cvs .
-#   docker run --rm -p 8080:8080 --env-file .env jev-cvs
+#   docker run --rm -p 8080:8080 -p 9090:9090 --env-file .env jev-cvs
 #
 # TYPESAFE_API_KEY is read from the environment at runtime; it is never baked in.
 FROM node:22-slim
 
 ENV NODE_ENV=development \
     PORT=8080 \
+    GUARD_PORT=9090 \
     DISABLE_HMR=true
 
 WORKDIR /app
@@ -26,7 +27,8 @@ RUN npm install -g bun --no-audit --no-fund \
 # Everything else (see .dockerignore: no node_modules, .env, dist, .git).
 COPY . .
 
-EXPOSE 8080
+# 8080 = studio UI + /api, 9090 = TypeSafe-aligned guard API (/v1/guard)
+EXPOSE 8080 9090
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://localhost:8080/api/typesafe-status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
