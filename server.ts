@@ -16,7 +16,13 @@ import {
   type ControlPlaneRule,
 } from "./src/data/controlPlaneRules";
 import { GUARDRAIL_TEST_FIXTURES } from "./src/guardrails/evaluator.test";
-import { MODEL_API_BASE, MODEL_API_KEY, MODEL_NAME, runGuard } from "./server/guard";
+import {
+  MODEL_ENDPOINT,
+  MODEL_NAME,
+  MODEL_STATUS_URL,
+  modelAuthHeaders,
+  runGuard,
+} from "./server/guard";
 import { DEFAULT_RULE_MODE, SERVER_RULES } from "./server/rules";
 import { GUARD_LOG_FILE, logError, logResult, newLogId } from "./server/guardLog";
 import { lastApiEvent, onGuardEvent, publishGuardEvent } from "./server/events";
@@ -35,20 +41,18 @@ async function startServer() {
   // The API key is optional: sent as a Bearer header only when configured.
   app.get("/api/typesafe-status", async (_req, res) => {
     try {
-      const modelsResp = await fetch(`${MODEL_API_BASE}/models`, {
+      const modelsResp = await fetch(MODEL_STATUS_URL, {
         method: "GET",
-        headers: MODEL_API_KEY
-          ? { Authorization: `Bearer ${MODEL_API_KEY}` }
-          : {},
+        headers: modelAuthHeaders(),
       });
       const rawBody = await modelsResp.text();
       if (!modelsResp.ok) {
         res.status(modelsResp.status).json({
           connected: false,
-          endpoint: `${MODEL_API_BASE}/systemone`,
+          endpoint: MODEL_ENDPOINT,
           model: MODEL_NAME,
           defaultRuleMode: DEFAULT_RULE_MODE,
-          error: `GET /v1/models returned HTTP ${modelsResp.status}: ${rawBody.slice(0, 200)}`,
+          error: `GET ${MODEL_STATUS_URL} returned HTTP ${modelsResp.status}: ${rawBody.slice(0, 200)}`,
         });
         return;
       }
@@ -62,7 +66,7 @@ async function startServer() {
 
       res.json({
         connected: true,
-        endpoint: `${MODEL_API_BASE}/systemone`,
+        endpoint: MODEL_ENDPOINT,
         model: MODEL_NAME,
         defaultRuleMode: DEFAULT_RULE_MODE,
         modelsData,
@@ -70,7 +74,7 @@ async function startServer() {
     } catch (err: unknown) {
       res.status(502).json({
         connected: false,
-        endpoint: `${MODEL_API_BASE}/systemone`,
+        endpoint: MODEL_ENDPOINT,
         model: MODEL_NAME,
         defaultRuleMode: DEFAULT_RULE_MODE,
         error:

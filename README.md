@@ -45,6 +45,13 @@ bun install                 # or npm install
 negative checks, then exits. `bun run presets` (server up on `$PORT`) verifies every rule
 **alone** and then the **full battery** on all presets + negatives, printing the noul per rule.
 
+### Google's Gemini Decisions API as the model
+
+Set `MODEL_PROVIDER=gemini`, `MODEL_API_BASE=https://generativelanguage.googleapis.com/v1beta`,
+`MODEL_NAME=gemini-decision-1` and `MODEL_API_KEY=<Google AI Studio key>`. The same 55 questions, the
+threat-vector choice and the severity score go out in one call to `/decisions`; no shim runs.
+`deploy/vps/docker-compose.yml` hosts the studio this way behind Traefik with a sign-in.
+
 ## The question is the configuration
 
 Every rule has the same shape, whatever its group — `src/data/controlPlaneRules.ts`:

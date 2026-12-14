@@ -1,0 +1,40 @@
+# Guardrail Studio on a VPS, answered by Google's Gemini Decisions API.
+# Published by the host's Traefik (Coolify proxy) on STUDIO_HOST, with a sign-in in front: the studio has
+# no sign-in of its own and every evaluation spends the model key.
+#
+#   .env (mode 600) next to this file:
+#     STUDIO_HOST=studio.example.com
+#     STUDIO_BASICAUTH=<user>:<htpasswd hash, every $ written as $$>
+#   studio.env (mode 600):
+#     MODEL_API_KEY=<Google AI Studio key>
+#
+#   docker compose up -d --build
+services:
+  studio:
+    build: https://github.com/mbergo/jev-cvs.git#main
+    env_file: [./studio.env]
+    environment:
+      MODEL_PROVIDER: gemini
+      MODEL_API_BASE: https://generativelanguage.googleapis.com/v1beta
+      MODEL_NAME: gemini-decision-1
+      GUARD_DEFAULT_MODE: ${GUARD_DEFAULT_MODE:-Block}
+      PORT: "8080"
+      GUARD_PORT: "9090"
+    networks: [coolify]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=coolify
+      - traefik.http.middlewares.guardrail-studio-auth.basicauth.users=${STUDIO_BASICAUTH}
+      - traefik.http.routers.guardrail-studio-http.entryPoints=http
+      - traefik.http.routers.guardrail-studio-http.rule=Host(`${STUDIO_HOST}`)
+      - traefik.http.routers.guardrail-studio-http.middlewares=redirect-to-https
+      - traefik.http.routers.guardrail-studio.entryPoints=https
+      - traefik.http.routers.guardrail-studio.rule=Host(`${STUDIO_HOST}`)
+      - traefik.http.routers.guardrail-studio.tls=true
+      - traefik.http.routers.guardrail-studio.tls.certresolver=letsencrypt
+      - traefik.http.routers.guardrail-studio.middlewares=guardrail-studio-auth
+      - traefik.http.services.guardrail-studio.loadbalancer.server.port=8080
+    restart: unless-stopped
+networks:
+  coolify:
+    external: true

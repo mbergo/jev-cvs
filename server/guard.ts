@@ -36,6 +36,83 @@ export const MODEL_API_KEY = (
   process.env.MODEL_API_KEY ?? process.env.TYPESAFE_API_KEY
 )?.trim();
 
+/**
+ * Which decision service answers the questions:
+ *   systemone (default)  POST ${MODEL_API_BASE}/systemone, body { model, state, questions }, Bearer key
+ *   gemini               POST ${MODEL_API_BASE}/decisions, body { model, input, questions }, x-goog-api-key
+ * The questions and the answers have the same shape in both; with gemini the state travels as JSON text.
+ */
+export const MODEL_PROVIDER: "systemone" | "gemini" =
+  process.env.MODEL_PROVIDER?.trim().toLowerCase() === "gemini"
+    ? "gemini"
+    : "systemone";
+export const MODEL_ENDPOINT =
+  MODEL_PROVIDER === "gemini"
+    ? `${MODEL_API_BASE}/decisions`
+    : `${MODEL_API_BASE}/systemone`;
+/** Where the status check asks whether the model is reachable. */
+export const MODEL_STATUS_URL =
+  MODEL_PROVIDER === "gemini"
+    ? `${MODEL_API_BASE}/models/${encodeURIComponent(MODEL_NAME)}`
+    : `${MODEL_API_BASE}/models`;
+
+/** The key header of the configured service; empty when no key is set. */
+export function modelAuthHeaders(): Record<string, string> {
+  if (!MODEL_API_KEY) return {};
+  return MODEL_PROVIDER === "gemini"
+    ? { "x-goog-api-key": MODEL_API_KEY }
+    : { Authorization: `Bearer ${MODEL_API_KEY}` };
+}
+
+/**
+ * One question in the shape the Gemini Decisions API takes. Choice and score questions pass as they are.
+ * A yes/no question carries its instructions as one text (the question, then its examples) and its
+ * criteria as true_description / false_description.
+ */
+export function toGeminiQuestion(q: unknown): unknown {
+  if (!q || typeof q !== "object") return q;
+  const src = q as Record<string, unknown>;
+  if (src.type !== "noul") return q;
+  const out: Record<string, unknown> = { ...src };
+  const ins = src.instructions;
+  let examples: string[] = [];
+  if (ins && typeof ins === "object" && !Array.isArray(ins)) {
+    const i = ins as Record<string, unknown>;
+    out.instructions = typeof i.question === "string" ? i.question : JSON.stringify(ins);
+    if (Array.isArray(i.examples_of_yes)) {
+      examples = i.examples_of_yes.filter((e): e is string => typeof e === "string" && e.trim() !== "");
+    }
+  }
+  const crit = src.criteria;
+  if (crit && typeof crit === "object" && !Array.isArray(crit)) {
+    const c = crit as Record<string, unknown>;
+    const yes = String(c.true_description ?? c.true ?? "");
+    const no = String(c.false_description ?? c.false ?? "");
+    out.criteria = {
+      true_description: examples.length ? `${yes} Examples: ${examples.join(" | ")}` : yes,
+      false_description: no,
+    };
+  }
+  return out;
+}
+
+/** The request body of the configured service for one state and its questions. */
+export function buildModelRequest(
+  state: unknown,
+  questions: Record<string, unknown>
+): Record<string, unknown> {
+  if (MODEL_PROVIDER === "gemini") {
+    return {
+      model: MODEL_NAME,
+      input: typeof state === "string" ? state : JSON.stringify(state),
+      questions: Object.fromEntries(
+        Object.entries(questions).map(([id, q]) => [id, toGeminiQuestion(q)])
+      ),
+    };
+  }
+  return { model: MODEL_NAME, state, questions };
+}
+
 /** log.format.md: prompts beyond this need the upstream long-context flag. */
 const LONG_CONTEXT_CHARS = 32_000;
 
@@ -99,25 +176,19 @@ async function callSystemOne(
   endpointUsed: string;
   statusCode: number;
 }> {
-  const endpoint = `${MODEL_API_BASE}/systemone`;
+  const endpoint = MODEL_ENDPOINT;
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
+    ...modelAuthHeaders(),
   };
-  if (MODEL_API_KEY) {
-    headers.Authorization = `Bearer ${MODEL_API_KEY}`;
-  }
   // Prompts are never cut (log.format.md); past 32k chars the upstream needs the flag.
-  if (promptChars > LONG_CONTEXT_CHARS) {
+  if (MODEL_PROVIDER !== "gemini" && promptChars > LONG_CONTEXT_CHARS) {
     headers["TypeSafe-Danger-Zone-Long-Context"] = "true";
   }
   const response = await fetch(endpoint, {
     method: "POST",
     headers,
-    body: JSON.stringify({
-      model: MODEL_NAME,
-      state,
-      questions,
-    }),
+    body: JSON.stringify(buildModelRequest(state, questions)),
   });
 
   const rawText = await response.text();
