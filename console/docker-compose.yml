@@ -1,0 +1,44 @@
+# Guardrail Control Plane: the console for the ai-jev-guard policy of the kong-eyes-demo AI Gateway.
+# Published by the Coolify proxy (Traefik) of this host; it has no host port.
+services:
+  console:
+    image: python:3.12-slim
+    working_dir: /app
+    command: ["python", "-I", "server.py"]
+    environment:
+      KONNECT_TOKEN_FILE: /run/console/konnect-pat
+      GATEWAY_APIKEY_FILE: /run/console/console-apikey
+      CONSOLE_PASSWORD_FILE: /run/console/console-password
+      CONSOLE_USER: marcus
+      AI_GATEWAY_ID: 57e7d713-2c9b-44fe-9a16-cfbcbada73d9
+      AI_GATEWAY_NAME: kong-eyes-demo
+      POLICY_NAME: decision-guard
+      GATEWAY_URL: https://kong-eyes-gw.sm4.tech/decisions/chat/completions
+      GATEWAY_MODEL: decisions
+      PORT: "8080"
+    volumes:
+      - ./server.py:/app/server.py:ro
+      - ./index.html:/app/index.html:ro
+      - ./catalog.json:/app/catalog.json:ro
+      - ${CONSOLE_SECRETS_DIR:-./secrets}:/run/console:ro
+    networks: [coolify]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=coolify
+      - traefik.http.routers.guardrail-console-http.entryPoints=http
+      - traefik.http.routers.guardrail-console-http.rule=Host(`guard.179.236.85.245.sslip.io`)
+      - traefik.http.routers.guardrail-console-http.middlewares=redirect-to-https
+      - traefik.http.routers.guardrail-console.entryPoints=https
+      - traefik.http.routers.guardrail-console.rule=Host(`guard.179.236.85.245.sslip.io`)
+      - traefik.http.routers.guardrail-console.tls=true
+      - traefik.http.routers.guardrail-console.tls.certresolver=letsencrypt
+      - traefik.http.services.guardrail-console.loadbalancer.server.port=8080
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8080/healthz')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+networks:
+  coolify:
+    external: true

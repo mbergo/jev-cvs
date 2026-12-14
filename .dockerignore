@@ -12,3 +12,5 @@ Dockerfile
 Makefile
 README.md
 logs/
+console
+stitch_ai_guardrail_control_plane

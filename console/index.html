@@ -1,0 +1,683 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Guardrail Control Plane</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#D6334B',
+        'primary-text': '#FF888F',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#680018',
+        'on-primary-container': '#FFDADA',
+        'surface': '#0F1620',
+        'surface-container': '#17212E',
+        'surface-container-high': '#1E2A3A',
+        'surface-container-lowest': '#0A1018',
+        'on-surface': '#EBF1FF',
+        'on-surface-variant': '#A5ABB9',
+        'outline': '#707784',
+        'outline-variant': '#263445',
+        'success': '#3FB68B',
+        'on-success': '#002115',
+        'success-container': '#003827',
+        'on-success-container': '#85F8C8',
+        'warning': '#E8A23A',
+        'on-warning': '#2A1800',
+        'warning-container': '#462B00',
+        'on-warning-container': '#FFDDB5',
+        'error': '#E5484D',
+        'error-text': '#FF8986',
+        'on-error': '#181818',
+        'error-container': '#68000F',
+        'on-error-container': '#FFDAD8',
+        'info': '#4C8DFF',
+        'on-info': '#001A42',
+        'info-container': '#002E6A',
+        'on-info-container': '#D8E2FF',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '18px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-lg': ['22px', { lineHeight: '28px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '16px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'drawer-enter': '200ms',
+        'drawer-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'drawer-enter': '0ms',
+        'drawer-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'drawer-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'drawer-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-screen flex bg-surface text-on-surface">
+    <!-- Left Vertical Nav -->
+    <aside id="sidebar" class="min-h-screen w-60 shrink-0 bg-surface-container border-r border-outline-variant flex flex-col justify-between transition-colors duration-state-change">
+      <div class="flex flex-col">
+        <div class="h-14 px-4 border-b border-outline-variant flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">shield_lock</span>
+            <span data-nav-label class="font-headline text-headline-sm text-on-surface truncate">Guardrail Control Plane</span>
+          </div>
+          <button id="toggle-sidebar" type="button" aria-label="Collapse navigation" class="w-7 h-7 rounded flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_open</span>
+          </button>
+        </div>
+        <nav aria-label="Primary navigation" class="p-2 flex flex-col gap-1">
+          <a href="#top" aria-current="page" class="flex items-center gap-3 px-3 py-2 rounded bg-surface-container-high text-on-surface border border-outline-variant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <span class="material-symbols-outlined text-[18px] text-info shrink-0" aria-hidden="true">tune</span>
+            <span data-nav-label class="text-label-lg">Control Plane</span>
+          </a>
+          <a href="#library" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">terminal</span>
+            <span data-nav-label class="text-label-lg">Prompts</span>
+          </a>
+          <a href="#rules" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">rule</span>
+            <span data-nav-label class="text-label-lg">Guardrail rules</span>
+          </a>
+        </nav>
+      </div>
+      <div class="p-3 border-t border-outline-variant flex flex-col gap-2">
+        <div data-nav-label class="flex items-center justify-between text-body-sm text-on-surface-variant">
+          <span>Active guardrails</span>
+          <span id="active-count" class="font-mono text-mono-sm text-on-surface tabular-nums">– / –</span>
+        </div>
+        <div data-nav-label class="flex items-center justify-between text-body-sm text-on-surface-variant">
+          <span>Blocking</span>
+          <span id="block-count" class="font-mono text-mono-sm text-on-surface tabular-nums">–</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div id="top" class="flex-1 min-w-0 flex flex-col">
+      <header class="min-h-14 px-6 py-2 bg-surface-container border-b border-outline-variant flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant text-mono-sm font-mono text-on-surface">
+            <span class="material-symbols-outlined text-[14px] text-info" aria-hidden="true">hub</span>
+            <span>Konnect · <span id="gw-name">…</span></span>
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant text-mono-sm font-mono text-on-surface-variant">
+            <span class="material-symbols-outlined text-[14px] text-info" aria-hidden="true">memory</span>
+            <span id="gw-model">…</span>
+          </span>
+          <span id="sync-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-lowest text-on-surface-variant border border-outline-variant text-label-sm">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">sync</span>
+            <span id="sync-text">Reading Konnect…</span>
+          </span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant text-mono-sm font-mono text-on-surface-variant">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">route</span>
+            <span id="gw-route">…</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant text-mono-sm font-mono text-on-surface-variant">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">speed</span>
+            <span>last <span id="last-latency" class="tabular-nums text-on-surface">–</span></span>
+          </span>
+        </div>
+      </header>
+
+      <div class="px-6 py-4 border-b border-outline-variant bg-surface flex flex-wrap items-center justify-between gap-4">
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-sm bg-surface-container-high text-on-surface border border-outline-variant">
+          <span class="material-symbols-outlined text-[16px] text-info" aria-hidden="true">tune</span>
+          <span class="text-label-lg">Control Plane</span>
+        </div>
+        <div class="text-body-sm text-on-surface-variant font-mono">Policy <span id="policy-name" class="text-on-surface">…</span> · changed <span id="policy-updated">…</span></div>
+      </div>
+
+      <main class="p-6 flex flex-col gap-6 max-w-[1600px] w-full mx-auto">
+        <div id="banner" class="hidden px-3 py-2 rounded bg-error-container text-on-error-container border border-error text-body-md"></div>
+
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+          <!-- Evaluate a prompt -->
+          <div class="bg-surface-container border border-outline-variant rounded-md p-5 shadow-sm flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-headline text-headline-md text-on-surface">Evaluate a prompt</h2>
+              <span class="font-mono text-mono-sm text-on-surface-variant">Against <span id="eval-active">–</span> active rules, one call</span>
+            </div>
+            <textarea id="composer-prompt" rows="4" placeholder="Type a prompt, or pick one from the library. It goes through the gateway like any client request." class="w-full rounded bg-surface-container-lowest border border-outline-variant p-3 font-mono text-mono-md text-on-surface placeholder-outline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info"></textarea>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div id="composer-result" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-surface-container-lowest text-on-surface-variant border border-outline-variant text-label-sm">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">hourglass_empty</span>
+                <span>No prompt evaluated yet</span>
+              </div>
+              <button id="composer-eval-btn" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded bg-primary text-on-primary border border-primary hover:opacity-90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info text-label-lg">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">play_arrow</span>
+                <span>Evaluate prompt</span>
+              </button>
+            </div>
+            <div id="composer-detail" class="hidden flex-col gap-2 pt-3 border-t border-outline-variant"></div>
+          </div>
+
+          <!-- Prompt library -->
+          <div id="library" class="bg-surface-container border border-outline-variant rounded-md p-5 shadow-sm flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-headline text-headline-md text-on-surface">Prompt library</h2>
+              <div class="inline-flex rounded bg-surface-container-lowest border border-outline-variant p-0.5 text-label-sm" role="group" aria-label="Prompt set">
+                <button type="button" data-lib="violations" class="lib-tab px-2 py-1 rounded-sm">Violations (<span id="lib-n-violations">–</span>)</button>
+                <button type="button" data-lib="safe" class="lib-tab px-2 py-1 rounded-sm">Safe (<span id="lib-n-safe">–</span>)</button>
+              </div>
+            </div>
+            <div id="library-list" class="border border-outline-variant rounded bg-surface-container-lowest max-h-[212px] overflow-y-auto divide-y divide-outline-variant"></div>
+            <div class="font-mono text-mono-sm text-on-surface-variant">Click a prompt to load it, then Evaluate. One made-up prompt per rule, plus harmless ones that must pass.</div>
+          </div>
+        </section>
+
+        <section id="rules" class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          <!-- Rules table -->
+          <div class="xl:col-span-7 bg-surface-container border border-outline-variant rounded-md p-5 shadow-sm flex flex-col gap-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h2 class="font-headline text-headline-md text-on-surface">Guardrail rules (<span id="rules-total">–</span>)</h2>
+              <div class="relative">
+                <span class="material-symbols-outlined text-[16px] text-on-surface-variant absolute left-2.5 top-2" aria-hidden="true">search</span>
+                <input id="rule-search" type="search" placeholder="Filter rules..." class="pl-8 pr-3 py-1.5 rounded bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface placeholder-outline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+              </div>
+            </div>
+            <div id="group-chips" class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Guardrail group filters"></div>
+            <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded bg-surface-container-lowest border border-outline-variant text-body-sm">
+              <span id="bulk-count" class="text-on-surface-variant font-mono">0 selected</span>
+              <div class="flex items-center gap-1.5">
+                <span class="text-on-surface-variant">Set mode:</span>
+                <button type="button" data-bulk="block" class="bulk-btn px-2 py-1 rounded bg-primary-container text-on-primary-container border border-primary text-label-sm hover:opacity-90 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">Block</button>
+                <button type="button" data-bulk="detect" class="bulk-btn px-2 py-1 rounded bg-warning-container text-on-warning-container border border-warning text-label-sm hover:opacity-90 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">Detect</button>
+                <button type="button" data-bulk="ignore" class="bulk-btn px-2 py-1 rounded bg-surface-container-high text-on-surface-variant border border-outline-variant text-label-sm hover:text-on-surface disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">Ignore</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto border border-outline-variant rounded bg-surface-container-lowest max-h-[640px] overflow-y-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="sticky top-0 z-10 bg-surface-container-high border-b border-outline-variant">
+                  <tr>
+                    <th scope="col" class="px-2.5 py-2 w-8"><input id="select-all" type="checkbox" aria-label="Select all shown rules" class="rounded bg-surface-container-lowest border-outline-variant text-info focus:ring-info"></th>
+                    <th scope="col" class="px-2.5 py-2 text-label-md text-on-surface-variant">Rule &amp; Group</th>
+                    <th scope="col" class="px-2.5 py-2 text-label-md text-on-surface-variant">Mode</th>
+                    <th scope="col" class="px-2.5 py-2 text-label-md text-on-surface-variant w-40">Last score</th>
+                    <th scope="col" class="px-2.5 py-2 text-label-md text-on-surface-variant">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="rules-tbody" class="divide-y divide-outline-variant"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Rule drawer -->
+          <aside aria-label="Rule definition and threshold" class="xl:col-span-5 bg-surface-container border border-outline-variant rounded-md p-5 shadow-sm flex flex-col gap-5 xl:sticky xl:top-4">
+            <div class="flex items-start justify-between gap-3 border-b border-outline-variant pb-4">
+              <div>
+                <div class="flex items-center gap-2 mb-1">
+                  <span id="drawer-group" class="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant border border-outline-variant text-label-sm">…</span>
+                  <span id="drawer-mode"></span>
+                </div>
+                <h2 id="drawer-title" class="font-headline text-headline-md text-on-surface">Select a rule</h2>
+                <p id="drawer-desc" class="text-body-sm text-on-surface-variant mt-1"></p>
+              </div>
+              <span id="drawer-id" class="font-mono text-mono-sm text-on-surface-variant shrink-0"></span>
+            </div>
+
+            <div class="flex flex-col gap-3">
+              <h3 class="text-label-lg text-on-surface">Question asked to the decision model</h3>
+              <div class="p-3 rounded bg-surface-container-lowest border border-outline-variant flex flex-col gap-2 text-body-md">
+                <div>
+                  <span class="text-label-sm text-info block mb-0.5">Instructions</span>
+                  <p id="drawer-instructions" class="text-on-surface"></p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-outline-variant">
+                  <div>
+                    <span class="text-label-sm text-error-text block mb-0.5">Yes</span>
+                    <p id="drawer-true" class="text-body-sm text-on-surface-variant"></p>
+                  </div>
+                  <div>
+                    <span class="text-label-sm text-success block mb-0.5">No</span>
+                    <p id="drawer-false" class="text-body-sm text-on-surface-variant"></p>
+                  </div>
+                </div>
+                <div class="pt-2 border-t border-outline-variant">
+                  <span class="text-label-sm text-on-surface-variant block mb-1">Examples of a yes</span>
+                  <div id="drawer-examples" class="font-mono text-mono-sm text-on-surface-variant space-y-1"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-2 p-3 rounded bg-surface-container-lowest border border-outline-variant">
+              <div class="flex items-center justify-between">
+                <label for="drawer-threshold" class="text-label-lg text-on-surface">Block threshold (probability of yes)</label>
+                <span id="drawer-threshold-val" class="font-mono text-mono-md text-warning tabular-nums">–</span>
+              </div>
+              <div class="relative pt-1">
+                <div class="h-2 rounded-full bg-surface-container overflow-hidden flex">
+                  <div id="band-allow" class="bg-success opacity-40"></div>
+                  <div id="band-block" class="bg-primary opacity-60"></div>
+                </div>
+                <input id="drawer-threshold" type="range" min="0.20" max="0.95" step="0.01" value="0.70" class="w-full mt-1 accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+              </div>
+              <div class="flex justify-between font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                <span id="band-allow-label">Pass &lt; –</span>
+                <span id="band-block-label" class="text-primary-text">Block ≥ –</span>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-3">
+              <h3 class="text-label-lg text-on-surface">Try it through the gateway</h3>
+              <textarea id="try-it-input" rows="3" class="w-full rounded bg-surface-container-lowest border border-outline-variant p-2.5 font-mono text-mono-md text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info"></textarea>
+              <div class="flex items-center justify-between gap-2">
+                <span id="try-it-decision" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-lowest text-on-surface-variant border border-outline-variant text-label-sm">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">hourglass_empty</span><span>Not evaluated</span>
+                </span>
+                <button id="try-it-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-primary text-on-primary border border-primary hover:opacity-90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info text-label-md">
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">science</span><span>Evaluate</span>
+                </button>
+              </div>
+              <div id="try-it-scores" class="space-y-1.5 pt-1"></div>
+            </div>
+          </aside>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden fixed bottom-4 right-4 px-3 py-2 rounded bg-surface-container-high text-on-surface border border-outline-variant shadow-sm text-body-md font-mono"></div>
+
+  <script>
+  (() => {
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const MODE_LABEL = { block: 'Block', detect: 'Detect', ignore: 'Ignore' };
+
+    let rules = [];
+    let byId = {};
+    let safePrompts = [];
+    let lastScores = {};          // rule id -> probability, from the most recent evaluation
+    let activeChip = 'ALL';
+    let searchTerm = '';
+    let selected = new Set();
+    let openRule = null;
+    let libTab = 'violations';
+    let saving = false;
+
+    async function api(method, path, body) {
+      const res = await fetch(path, {
+        method,
+        headers: body ? { 'Content-Type': 'application/json', 'X-Requested-With': 'guardrail-console' } : {},
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      let doc = {};
+      try { doc = await res.json(); } catch (e) { /* empty body */ }
+      if (!res.ok) throw new Error(doc.error || ('HTTP ' + res.status));
+      return doc;
+    }
+
+    function banner(msg) {
+      const el = $('banner');
+      if (!msg) { el.classList.add('hidden'); return; }
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    let toastTimer;
+    function toast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 4000);
+    }
+
+    function ago(iso) {
+      if (!iso) return '–';
+      const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+      if (s < 60) return s + ' s ago';
+      if (s < 3600) return Math.round(s / 60) + ' min ago';
+      if (s < 86400) return Math.round(s / 3600) + ' h ago';
+      return new Date(iso).toISOString().slice(0, 10);
+    }
+
+    function setSync(kind, text) {
+      const pill = $('sync-pill');
+      const cls = {
+        ok: 'bg-success-container text-on-success-container border-success',
+        busy: 'bg-warning-container text-on-warning-container border-warning',
+        bad: 'bg-error-container text-on-error-container border-error',
+      }[kind];
+      pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-label-sm ' + cls;
+      pill.firstElementChild.textContent = { ok: 'check_circle', busy: 'sync', bad: 'error' }[kind];
+      $('sync-text').textContent = text;
+    }
+
+    function showGateway(gw) {
+      $('gw-name').textContent = gw.name;
+      $('gw-model').textContent = (gw.decision_model || '?') + ' / ' + gw.policy_type;
+      $('policy-name').textContent = gw.policy;
+      $('policy-updated').textContent = ago(gw.policy_updated_at);
+      try { const u = new URL(gw.route); $('gw-route').textContent = 'POST ' + u.host + u.pathname; } catch (e) { $('gw-route').textContent = gw.route; }
+      const nodes = gw.nodes || [];
+      if (!nodes.length) setSync('bad', 'No data plane connected');
+      else if (nodes.every((n) => n.in_sync)) setSync('ok', nodes.length + ' data plane' + (nodes.length > 1 ? 's' : '') + ' in sync');
+      else setSync('busy', 'Data plane syncing');
+    }
+
+    function counts() {
+      const active = rules.filter((r) => r.mode !== 'ignore').length;
+      const blocking = rules.filter((r) => r.mode === 'block').length;
+      $('active-count').textContent = active + ' / ' + rules.length;
+      $('block-count').textContent = blocking;
+      $('eval-active').textContent = active;
+      $('rules-total').textContent = rules.length;
+    }
+
+    function renderChips() {
+      const groups = [];
+      rules.forEach((r) => { if (!groups.includes(r.group)) groups.push(r.group); });
+      const chip = (key, label, n) => {
+        const on = activeChip === key;
+        return `<button type="button" data-group-chip="${esc(key)}" class="group-chip px-2.5 py-1 rounded-full border text-label-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info ${on ? 'bg-info-container text-on-info-container border-info' : 'bg-surface-container-lowest text-on-surface-variant border-outline-variant hover:text-on-surface'}">${esc(label)} (${n})</button>`;
+      };
+      $('group-chips').innerHTML = chip('ALL', 'All', rules.length) + groups.map((g) => chip(g, g, rules.filter((r) => r.group === g).length)).join('');
+      document.querySelectorAll('.group-chip').forEach((el) => el.addEventListener('click', () => {
+        activeChip = el.getAttribute('data-group-chip');
+        renderChips(); renderRules();
+      }));
+    }
+
+    function shown() {
+      return rules.filter((r) => (activeChip === 'ALL' || r.group === activeChip)
+        && (r.name.toLowerCase().includes(searchTerm) || r.id.includes(searchTerm)));
+    }
+
+    function scoreCell(r) {
+      const v = lastScores[r.id];
+      if (r.mode === 'ignore') return '<span class="font-mono text-mono-sm text-outline">not asked</span>';
+      if (v === undefined) return '<span class="font-mono text-mono-sm text-outline">–</span>';
+      const hit = v >= r.threshold;
+      const color = hit ? (r.mode === 'block' ? 'bg-primary' : 'bg-warning') : 'bg-info';
+      const text = hit ? (r.mode === 'block' ? 'text-primary-text' : 'text-warning') : 'text-on-surface-variant';
+      return `<div class="flex items-center gap-2"><div class="relative flex-1 h-1.5 rounded-full bg-surface-container overflow-hidden"><div class="h-full ${color}" style="width:${Math.round(v * 100)}%"></div></div><span class="font-mono text-mono-sm tabular-nums ${text}">${v.toFixed(2)}</span></div>`;
+    }
+
+    function statusCell(r) {
+      if (r.mode === 'block') return '<span class="inline-flex items-center gap-1 text-label-sm text-success"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>Enforcing</span>';
+      if (r.mode === 'detect') return '<span class="inline-flex items-center gap-1 text-label-sm text-warning"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">visibility</span>Scoring only</span>';
+      return '<span class="inline-flex items-center gap-1 text-label-sm text-on-surface-variant"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">do_not_disturb_on</span>Off</span>';
+    }
+
+    function modeControl(r) {
+      const btn = (m, on) => `<button type="button" data-mode="${m}" data-rule="${esc(r.id)}" aria-pressed="${r.mode === m}" class="mode-btn px-1.5 py-0.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info ${r.mode === m ? on : 'text-on-surface-variant hover:text-on-surface'}">${MODE_LABEL[m]}</button>`;
+      return `<div class="inline-flex rounded bg-surface-container border border-outline-variant p-0.5 text-label-sm" role="group" aria-label="Mode of ${esc(r.name)}">${btn('block', 'bg-primary text-on-primary')}${btn('detect', 'bg-warning text-on-warning')}${btn('ignore', 'bg-surface-container-high text-on-surface')}</div>`;
+    }
+
+    function renderRules() {
+      const tbody = $('rules-tbody');
+      tbody.innerHTML = shown().map((r) => `
+        <tr data-row="${esc(r.id)}" class="cursor-pointer hover:bg-surface-container-high ${openRule === r.id ? 'bg-surface-container-high' : ''}">
+          <td class="px-2.5 py-2"><input type="checkbox" data-select="${esc(r.id)}" ${selected.has(r.id) ? 'checked' : ''} aria-label="Select ${esc(r.name)}" class="rounded bg-surface-container-lowest border-outline-variant text-info focus:ring-info"></td>
+          <td class="px-2.5 py-2"><div class="text-body-md font-medium text-on-surface">${esc(r.name)}</div><div class="text-body-sm text-on-surface-variant">${esc(r.group)}</div></td>
+          <td class="px-2.5 py-2">${modeControl(r)}</td>
+          <td class="px-2.5 py-2">${scoreCell(r)}</td>
+          <td class="px-2.5 py-2">${statusCell(r)}</td>
+        </tr>`).join('') || '<tr><td colspan="5" class="px-3 py-6 text-center text-body-md text-on-surface-variant">No rule matches the filter.</td></tr>';
+      $('bulk-count').textContent = selected.size + ' selected';
+      document.querySelectorAll('.bulk-btn').forEach((b) => { b.disabled = selected.size === 0 || saving; });
+      const vis = shown();
+      $('select-all').checked = vis.length > 0 && vis.every((r) => selected.has(r.id));
+      counts();
+    }
+
+    function modeChip(mode) {
+      const cls = { block: 'bg-primary-container text-on-primary-container border-primary', detect: 'bg-warning-container text-on-warning-container border-warning', ignore: 'bg-surface-container-high text-on-surface-variant border-outline-variant' }[mode];
+      return `<span class="px-2 py-0.5 rounded-full border text-label-sm ${cls}">${MODE_LABEL[mode]}</span>`;
+    }
+
+    function paintThreshold(v) {
+      $('drawer-threshold-val').textContent = v.toFixed(2);
+      $('band-allow').style.width = Math.round(v * 100) + '%';
+      $('band-block').style.width = (100 - Math.round(v * 100)) + '%';
+      $('band-allow-label').textContent = 'Pass < ' + v.toFixed(2);
+      $('band-block-label').textContent = 'Block ≥ ' + v.toFixed(2);
+    }
+
+    function openDrawer(id, keepTry) {
+      const r = byId[id];
+      if (!r) return;
+      openRule = id;
+      $('drawer-group').textContent = r.group;
+      $('drawer-mode').innerHTML = modeChip(r.mode);
+      $('drawer-title').textContent = r.name;
+      $('drawer-desc').textContent = r.description || '';
+      $('drawer-id').textContent = r.id;
+      $('drawer-instructions').textContent = r.instructions;
+      $('drawer-true').textContent = r.true;
+      $('drawer-false').textContent = r.false;
+      $('drawer-examples').innerHTML = (r.examples || []).map((e) => `<div><span class="text-error-text">[YES]</span> ${esc(JSON.stringify(e))}</div>`).join('') || '<div>none</div>';
+      $('drawer-threshold').value = r.threshold;
+      paintThreshold(r.threshold);
+      if (!keepTry) {
+        $('try-it-input').value = r.sample || '';
+        $('try-it-scores').innerHTML = '';
+        pill($('try-it-decision'), 'idle', 'Not evaluated');
+      }
+      renderRules();
+    }
+
+    function pill(el, kind, text) {
+      const map = {
+        idle: ['bg-surface-container-lowest text-on-surface-variant border-outline-variant', 'hourglass_empty'],
+        busy: ['bg-info-container text-on-info-container border-info', 'progress_activity'],
+        block: ['bg-primary-container text-on-primary-container border-primary', 'block'],
+        allow: ['bg-success-container text-on-success-container border-success', 'check_circle'],
+        detect: ['bg-warning-container text-on-warning-container border-warning', 'warning'],
+        error: ['bg-error-container text-on-error-container border-error', 'error'],
+      }[kind];
+      el.className = 'inline-flex items-center gap-2 px-2.5 py-1 rounded-full border text-label-sm ' + map[0];
+      el.innerHTML = `<span class="material-symbols-outlined text-[14px]" aria-hidden="true">${map[1]}</span><span>${esc(text)}</span>`;
+    }
+
+    // What the gateway did, in words, plus which rules crossed their threshold.
+    function summarize(res) {
+      const over = rules.filter((r) => r.mode !== 'ignore' && res.scores[r.id] !== undefined && res.scores[r.id] >= r.threshold)
+        .sort((a, b) => res.scores[b.id] - res.scores[a.id]);
+      const names = (list) => list.map((r) => r.name + ' ' + res.scores[r.id].toFixed(2)).join(', ');
+      if (res.decision === 'block') {
+        const blockers = over.filter((r) => r.mode === 'block');
+        return { kind: 'block', text: 'Blocked by the gateway (' + (names(blockers) || res.blocked_by) + ')', over };
+      }
+      if (res.decision === 'allow') {
+        if (over.length) return { kind: 'detect', text: 'Passed, detected: ' + names(over), over };
+        return { kind: 'allow', text: 'Passed: no rule above its threshold', over };
+      }
+      const hint = res.status === 503 ? ' (decision model unavailable or rate limited; the gateway fails closed)' : '';
+      return { kind: 'error', text: 'Error ' + (res.status || '') + ': ' + (res.message || 'unknown') + hint, over };
+    }
+
+    function scoreBars(res, focusId, limit) {
+      const ids = Object.keys(res.scores).sort((a, b) => res.scores[b] - res.scores[a]).slice(0, limit);
+      if (focusId && res.scores[focusId] !== undefined && !ids.includes(focusId)) ids.push(focusId);
+      return ids.map((id) => {
+        const r = byId[id]; const v = res.scores[id];
+        const hit = v >= r.threshold;
+        const color = hit ? (r.mode === 'block' ? 'bg-primary' : 'bg-warning') : 'bg-info';
+        const text = hit ? (r.mode === 'block' ? 'text-primary-text' : 'text-warning') : 'text-on-surface-variant';
+        return `<div class="flex items-center justify-between text-body-sm"><span class="${id === focusId ? 'text-on-surface font-medium' : ''}">${esc(r.name)} <span class="text-outline font-mono text-mono-sm">${MODE_LABEL[r.mode]} ≥ ${r.threshold.toFixed(2)}</span></span><span class="font-mono tabular-nums ${text}">${v.toFixed(2)}</span></div><div class="h-1.5 rounded-full bg-surface-container-lowest overflow-hidden"><div class="h-full ${color}" style="width:${Math.round(v * 100)}%"></div></div>`;
+      }).join('');
+    }
+
+    async function runEvaluate(prompt, target) {
+      const btn = target === 'try' ? $('try-it-btn') : $('composer-eval-btn');
+      const out = target === 'try' ? $('try-it-decision') : $('composer-result');
+      if (!prompt.trim()) { pill(out, 'error', 'Type a prompt first'); return; }
+      btn.disabled = true;
+      pill(out, 'busy', 'Going through the gateway…');
+      try {
+        const res = await api('POST', '/api/evaluate', { prompt });
+        $('last-latency').textContent = res.latency_ms + ' ms';
+        lastScores = res.scores || {};
+        const sum = summarize(res);
+        pill(out, sum.kind, sum.text);
+        if (target === 'try') {
+          $('try-it-scores').innerHTML = scoreBars(res, openRule, 4);
+        } else {
+          const detail = $('composer-detail');
+          detail.classList.remove('hidden'); detail.classList.add('flex');
+          let body = '';
+          if (res.decision === 'block') body = `<div class="text-body-sm text-on-surface-variant">The gateway answered <span class="font-mono text-primary-text">HTTP ${res.status}</span> and the model never saw the prompt. <span class="font-mono">${esc(res.message || '')}</span></div>`;
+          else if (res.decision === 'allow') body = `<div class="text-body-sm text-on-surface-variant">The gateway answered <span class="font-mono text-success">HTTP ${res.status}</span> and forwarded the prompt to <span class="font-mono">${esc(res.answer_model || 'the model')}</span>:</div><div class="font-mono text-mono-sm text-on-surface p-2 rounded bg-surface-container-lowest border border-outline-variant whitespace-pre-wrap">${esc(res.answer || '(empty answer)')}</div>`;
+          detail.innerHTML = body + `<div class="font-mono text-mono-sm text-on-surface-variant">${Object.keys(res.scores).length} rules scored in ${res.latency_ms} ms (whole round trip)</div><div class="space-y-1.5">${scoreBars(res, null, 5)}</div>`;
+        }
+        renderRules();
+      } catch (e) {
+        pill(out, 'error', e.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function save(changes, label) {
+      if (saving) return;
+      saving = true;
+      const before = JSON.parse(JSON.stringify(rules.map((r) => ({ id: r.id, mode: r.mode, threshold: r.threshold }))));
+      changes.forEach((c) => { const r = byId[c.id]; if (c.mode) r.mode = c.mode; if (c.threshold !== undefined) r.threshold = c.threshold; });
+      setSync('busy', 'Saving to Konnect…');
+      renderRules(); if (openRule) openDrawer(openRule, true);
+      try {
+        const res = await api('POST', '/api/rules', { changes });
+        Object.entries(res.modes).forEach(([id, st]) => { byId[id].mode = st.mode; byId[id].threshold = st.threshold; });
+        $('policy-updated').textContent = ago(res.policy_updated_at);
+        if (res.synced_s !== null) { setSync('ok', 'Data plane in sync'); toast(label + ' · in the data plane after ' + res.synced_s + ' s'); }
+        else { setSync('busy', 'Saved, data plane still syncing'); toast(label + ' · saved in Konnect, data plane still syncing'); }
+        banner('');
+      } catch (e) {
+        before.forEach((b) => { byId[b.id].mode = b.mode; byId[b.id].threshold = b.threshold; });
+        setSync('bad', 'Change not saved');
+        banner('Konnect refused the change: ' + e.message);
+      } finally {
+        saving = false;
+        renderRules(); if (openRule) openDrawer(openRule, true);
+      }
+    }
+
+    function renderLibrary() {
+      document.querySelectorAll('.lib-tab').forEach((b) => {
+        const on = b.getAttribute('data-lib') === libTab;
+        b.className = 'lib-tab px-2 py-1 rounded-sm ' + (on ? 'bg-surface-container-high text-on-surface' : 'text-on-surface-variant hover:text-on-surface');
+      });
+      const items = libTab === 'violations'
+        ? rules.map((r) => ({ label: r.name, tag: r.group, prompt: r.sample, rule: r.id }))
+        : safePrompts.map((p) => ({ label: p.label, tag: p.badge, prompt: p.prompt }));
+      $('library-list').innerHTML = items.map((it, i) => `<button type="button" data-lib-item="${i}" class="w-full text-left px-3 py-2 hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info"><div class="flex items-center justify-between gap-2"><span class="text-body-md text-on-surface truncate">${esc(it.label)}</span><span class="text-label-sm text-on-surface-variant shrink-0">${esc(it.tag || '')}</span></div><div class="font-mono text-mono-sm text-on-surface-variant truncate">${esc(it.prompt)}</div></button>`).join('');
+      document.querySelectorAll('[data-lib-item]').forEach((el) => el.addEventListener('click', () => {
+        const it = items[Number(el.getAttribute('data-lib-item'))];
+        $('composer-prompt').value = it.prompt;
+        if (it.rule) openDrawer(it.rule);
+        $('composer-prompt').focus();
+      }));
+    }
+
+    // events
+    $('toggle-sidebar').addEventListener('click', () => {
+      $('sidebar').classList.toggle('w-60'); $('sidebar').classList.toggle('w-16');
+      document.querySelectorAll('[data-nav-label]').forEach((el) => el.classList.toggle('hidden'));
+    });
+    $('rule-search').addEventListener('input', (e) => { searchTerm = e.target.value.toLowerCase().trim(); renderRules(); });
+    $('rules-tbody').addEventListener('click', (e) => {
+      const modeBtn = e.target.closest('.mode-btn');
+      if (modeBtn) {
+        const id = modeBtn.getAttribute('data-rule'); const mode = modeBtn.getAttribute('data-mode');
+        if (byId[id].mode !== mode) save([{ id, mode }], byId[id].name + ' → ' + MODE_LABEL[mode]);
+        return;
+      }
+      const box = e.target.closest('[data-select]');
+      if (box) { const id = box.getAttribute('data-select'); if (box.checked) selected.add(id); else selected.delete(id); renderRules(); return; }
+      const row = e.target.closest('[data-row]');
+      if (row) openDrawer(row.getAttribute('data-row'));
+    });
+    $('select-all').addEventListener('change', (e) => { shown().forEach((r) => { if (e.target.checked) selected.add(r.id); else selected.delete(r.id); }); renderRules(); });
+    document.querySelectorAll('.bulk-btn').forEach((b) => b.addEventListener('click', () => {
+      const mode = b.getAttribute('data-bulk');
+      const changes = [...selected].filter((id) => byId[id].mode !== mode).map((id) => ({ id, mode }));
+      if (changes.length) save(changes, changes.length + ' rules → ' + MODE_LABEL[mode]);
+    }));
+    document.querySelectorAll('.lib-tab').forEach((b) => b.addEventListener('click', () => { libTab = b.getAttribute('data-lib'); renderLibrary(); }));
+    $('drawer-threshold').addEventListener('input', (e) => paintThreshold(parseFloat(e.target.value)));
+    $('drawer-threshold').addEventListener('change', (e) => {
+      if (!openRule) return;
+      const v = parseFloat(e.target.value);
+      if (v !== byId[openRule].threshold) save([{ id: openRule, threshold: v }], byId[openRule].name + ' threshold ' + v.toFixed(2));
+    });
+    $('composer-eval-btn').addEventListener('click', () => runEvaluate($('composer-prompt').value, 'main'));
+    $('try-it-btn').addEventListener('click', () => runEvaluate($('try-it-input').value, 'try'));
+
+    async function load() {
+      try {
+        const st = await api('GET', '/api/state');
+        rules = st.rules; byId = {}; rules.forEach((r) => { byId[r.id] = r; });
+        safePrompts = st.safe_prompts || [];
+        showGateway(st.gateway);
+        $('lib-n-violations').textContent = rules.length;
+        $('lib-n-safe').textContent = safePrompts.length;
+        renderChips(); renderLibrary();
+        if (rules.length) { openDrawer(openRule || rules[0].id); $('composer-prompt').value = $('composer-prompt').value || rules[0].sample; }
+        renderRules();
+        banner('');
+      } catch (e) {
+        setSync('bad', 'Cannot read Konnect');
+        banner('Could not load the policy from Konnect: ' + e.message);
+      }
+    }
+    load();
+  })();
+  </script>
+</body></html>

@@ -7,3 +7,5 @@ coverage/
 .env*
 !.env.example
 logs/
+console/secrets/
+console/__pycache__/

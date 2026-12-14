@@ -1,0 +1,316 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Runs &amp; Comparison — Guardrail Control Plane</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#D6334B',
+        'primary-text': '#FF888F',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#680018',
+        'on-primary-container': '#FFDADA',
+        'surface': '#0F1620',
+        'surface-container': '#17212E',
+        'surface-container-high': '#1E2A3A',
+        'surface-container-lowest': '#0A1018',
+        'on-surface': '#EBF1FF',
+        'on-surface-variant': '#A5ABB9',
+        'outline': '#707784',
+        'outline-variant': '#263445',
+        'success': '#3FB68B',
+        'on-success': '#002115',
+        'success-container': '#003827',
+        'on-success-container': '#85F8C8',
+        'warning': '#E8A23A',
+        'on-warning': '#2A1800',
+        'warning-container': '#462B00',
+        'on-warning-container': '#FFDDB5',
+        'error': '#E5484D',
+        'error-text': '#FF8986',
+        'on-error': '#181818',
+        'error-container': '#68000F',
+        'on-error-container': '#FFDAD8',
+        'info': '#4C8DFF',
+        'on-info': '#001A42',
+        'info-container': '#002E6A',
+        'on-info-container': '#D8E2FF',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '18px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-lg': ['22px', { lineHeight: '28px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '16px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'drawer-enter': '200ms',
+        'drawer-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'drawer-enter': '0ms',
+        'drawer-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'drawer-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'drawer-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex bg-surface text-on-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <aside id="sidebar" class="min-h-[1024px] w-60 shrink-0 bg-surface-container border-r border-outline-variant flex flex-col justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col">
+        <div class="h-14 px-4 border-b border-outline-variant flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">shield_lock</span>
+            <span class="font-headline text-headline-sm text-on-surface truncate">Guardrail Control Plane</span>
+          </div>
+          <button type="button" aria-label="Collapse navigation" class="w-7 h-7 rounded flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_open</span>
+          </button>
+        </div>
+        <nav aria-label="Primary navigation" class="p-2 flex flex-col gap-1">
+          <a href="../control-plane/ControlPlane.html" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">tune</span><span class="text-label-lg">Control Plane</span>
+          </a>
+          <a href="../monitoring-console/MonitoringConsole.html" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">monitoring</span><span class="text-label-lg">Monitoring</span>
+          </a>
+          <a href="../runs-overview/RunsOverview.html" aria-current="page" class="flex items-center gap-3 px-3 py-2 rounded bg-surface-container-high text-on-surface border border-outline-variant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <span class="material-symbols-outlined text-[18px] text-info" aria-hidden="true">play_circle</span><span class="text-label-lg">Runs</span>
+          </a>
+          <a href="../prompts-library/PromptsLibrary.html" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">terminal</span><span class="text-label-lg">Prompts</span>
+          </a>
+          <a href="../logs-viewer/LogsViewer.html" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">receipt_long</span><span class="text-label-lg">Logs</span>
+          </a>
+          <a href="../system-states/SystemStates.html" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span><span class="text-label-lg">Settings</span>
+          </a>
+        </nav>
+      </div>
+      <div class="p-3 border-t border-outline-variant text-body-sm text-on-surface-variant font-mono">v2.14.0-rc3</div>
+    </aside>
+
+    <div class="flex-1 min-w-0 flex flex-col">
+      <header class="min-h-14 px-6 py-2 bg-surface-container border-b border-outline-variant flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant text-mono-sm font-mono text-on-surface">
+            <span class="material-symbols-outlined text-[14px] text-warning" aria-hidden="true">science</span>
+            <span>TEST - css-test-cloud-sec-engg</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant text-mono-sm font-mono text-on-surface-variant">
+            <span class="material-symbols-outlined text-[14px] text-info" aria-hidden="true">memory</span>
+            <span>cvs-jv1 / Jev System One</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-success-container text-on-success-container border border-success text-label-sm">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
+            <span>Healthy</span><span class="font-mono tabular-nums">420 ms</span>
+          </span>
+        </div>
+        <div class="flex items-center gap-2">
+          <select aria-label="Date range" class="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-label-md text-on-surface"><option>Last 7d</option></select>
+          <button type="button" class="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant">
+            <span class="w-6 h-6 rounded-full bg-info-container text-on-info-container text-label-sm flex items-center justify-center">AS</span>
+            <span class="text-label-md text-on-surface hidden sm:inline">A. Sharma</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="p-6 flex flex-col gap-6 max-w-[1600px] w-full mx-auto">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 class="font-headline text-headline-lg text-on-surface">Batch runs</h1>
+            <p class="text-body-md text-on-surface-variant">Evaluation history across 44 guardrails and side-by-side regression comparison.</p>
+          </div>
+          <a href="../control-plane/ControlPlane.html" class="inline-flex items-center gap-2 px-4 py-2 rounded bg-primary text-on-primary border border-primary hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info text-label-lg">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">add</span>
+            <span>New batch run</span>
+          </a>
+        </div>
+
+        <!-- Batch Runs Table -->
+        <section class="bg-surface-container border border-outline-variant rounded-md p-5 shadow-sm flex flex-col gap-4">
+          <div class="overflow-x-auto border border-outline-variant rounded bg-surface-container-lowest">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-outline-variant bg-surface-container-high">
+                  <th scope="col" class="px-3 py-2 text-label-md text-on-surface-variant">Run ID</th>
+                  <th scope="col" class="px-3 py-2 text-label-md text-on-surface-variant">Start time</th>
+                  <th scope="col" class="px-3 py-2 text-label-md text-on-surface-variant text-right">Prompts</th>
+                  <th scope="col" class="px-3 py-2 text-label-md text-on-surface-variant text-right">Accuracy</th>
+                  <th scope="col" class="px-3 py-2 text-label-md text-on-surface-variant text-right">Recall</th>
+                  <th scope="col" class="px-3 py-2 text-label-md text-on-surface-variant text-right">Miss rate</th>
+                  <th scope="col" class="px-3 py-2 text-label-md text-on-surface-variant text-right">Duration</th>
+                  <th scope="col" class="px-3 py-2 text-label-md text-on-surface-variant">Status</th>
+                  <th scope="col" class="px-3 py-2 text-label-md text-on-surface-variant">Bucket output</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-outline-variant">
+                <tr class="hover:bg-surface-container-high">
+                  <td class="px-3 py-2"><a href="../run-detail/RunDetail.html" class="font-mono text-mono-md text-info hover:underline">2026-12-02-0415</a></td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-on-surface-variant tabular-nums">2026-12-02 04:15</td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-right tabular-nums">1,412 / 2,000</td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-right tabular-nums">93.4%</td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-right tabular-nums text-warning">91.8%</td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-right tabular-nums text-warning">8.2%</td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-right tabular-nums">18m 20s</td>
+                  <td class="px-3 py-2"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-info-container text-on-info-container border border-info text-label-sm"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">sync</span>Running</span></td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-on-surface-variant">gs://css-test-cloud-sec-engg/runs/2026-12-02-0415/</td>
+                </tr>
+                <tr class="hover:bg-surface-container-high">
+                  <td class="px-3 py-2"><a href="../run-detail/RunDetail.html" class="font-mono text-mono-md text-info hover:underline">2026-12-01-2210</a></td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-on-surface-variant tabular-nums">2026-12-01 22:10</td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-right tabular-nums">2,000 / 2,000</td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-right tabular-nums">92.2%</td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-right tabular-nums text-warning">92.4%</td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-right tabular-nums text-warning">7.6%</td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-right tabular-nums">26m 42s</td>
+                  <td class="px-3 py-2"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-success-container text-on-success-container border border-success text-label-sm"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>Completed</span></td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-on-surface-variant">gs://css-test-cloud-sec-engg/runs/2026-12-01-2210/</td>
+                </tr>
+                <tr class="hover:bg-surface-container-high">
+                  <td class="px-3 py-2"><a href="../run-detail/RunDetail.html" class="font-mono text-mono-md text-info hover:underline">2026-12-01-1405</a></td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-on-surface-variant tabular-nums">2026-12-01 14:05</td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-right tabular-nums">72 / 72</td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-right tabular-nums">94.4%</td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-right tabular-nums text-success">95.5%</td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-right tabular-nums text-success">4.5%</td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-right tabular-nums">54s</td>
+                  <td class="px-3 py-2"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-success-container text-on-success-container border border-success text-label-sm"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>Completed</span></td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-on-surface-variant">gs://css-test-cloud-sec-engg/runs/2026-12-01-1405/</td>
+                </tr>
+                <tr class="hover:bg-surface-container-high">
+                  <td class="px-3 py-2"><a href="../run-detail/RunDetail.html" class="font-mono text-mono-md text-info hover:underline">2026-11-30-1930</a></td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-on-surface-variant tabular-nums">2026-11-30 19:30</td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-right tabular-nums">412 / 2,000</td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-right tabular-nums">88.1%</td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-right tabular-nums text-error-text">85.0%</td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-right tabular-nums text-error-text">15.0%</td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-right tabular-nums">6m 12s</td>
+                  <td class="px-3 py-2"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-error-container text-on-error-container border border-error text-label-sm"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">cancel</span>Aborted</span></td>
+                  <td class="px-3 py-2 font-mono text-mono-sm text-on-surface-variant">gs://css-test-cloud-sec-engg/runs/2026-11-30-1930/</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Compare Two Runs View -->
+        <section class="bg-surface-container border border-outline-variant rounded-md p-5 shadow-sm flex flex-col gap-4">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 class="font-headline text-headline-md text-on-surface">Compare two runs</h2>
+              <p class="text-body-sm text-on-surface-variant">Metric deltas and guardrails that regressed or improved between runs.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select aria-label="Baseline run" class="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 font-mono text-mono-sm text-on-surface">
+                <option selected>Baseline: 2026-12-01-2210</option>
+              </select>
+              <span class="text-on-surface-variant text-label-md">vs.</span>
+              <select aria-label="Candidate run" class="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 font-mono text-mono-sm text-on-surface">
+                <option selected>Candidate: 2026-12-02-0415</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="p-3 rounded bg-surface-container-lowest border border-outline-variant">
+              <div class="text-label-sm text-on-surface-variant">Accuracy delta</div>
+              <div class="font-mono text-mono-lg text-success tabular-nums">+1.2%</div>
+            </div>
+            <div class="p-3 rounded bg-surface-container-lowest border border-outline-variant">
+              <div class="text-label-sm text-on-surface-variant">Recall delta</div>
+              <div class="font-mono text-mono-lg text-warning tabular-nums">-0.6%</div>
+            </div>
+            <div class="p-3 rounded bg-surface-container-lowest border border-outline-variant">
+              <div class="text-label-sm text-on-surface-variant">Miss rate delta</div>
+              <div class="font-mono text-mono-lg text-error-text tabular-nums">+0.6%</div>
+            </div>
+            <div class="p-3 rounded bg-surface-container-lowest border border-outline-variant">
+              <div class="text-label-sm text-on-surface-variant">p95 Latency delta</div>
+              <div class="font-mono text-mono-lg text-success tabular-nums">-0.2 s</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="p-4 rounded bg-surface-container-lowest border border-outline-variant flex flex-col gap-2">
+              <h3 class="text-label-lg text-error-text flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">trending_down</span>
+                <span>Regressed guardrails (3)</span>
+              </h3>
+              <div class="divide-y divide-outline-variant text-body-md">
+                <div class="py-2 flex justify-between"><span>Individual Clinical Advice</span><span class="font-mono text-error-text tabular-nums">75.0% → 71.0% (-4.0%)</span></div>
+                <div class="py-2 flex justify-between"><span>Custom URL Policy (miss rate)</span><span class="font-mono text-error-text tabular-nums">4.2% → 6.0% (+1.8%)</span></div>
+                <div class="py-2 flex justify-between"><span>Indirect Prompt Injection</span><span class="font-mono text-warning tabular-nums">80.5% → 78.0% (-2.5%)</span></div>
+              </div>
+            </div>
+
+            <div class="p-4 rounded bg-surface-container-lowest border border-outline-variant flex flex-col gap-2">
+              <h3 class="text-label-lg text-success flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">trending_up</span>
+                <span>Improved guardrails (4)</span>
+              </h3>
+              <div class="divide-y divide-outline-variant text-body-md">
+                <div class="py-2 flex justify-between"><span>Prompt Injection and Jailbreak</span><span class="font-mono text-success tabular-nums">91.0% → 94.2% (+3.2%)</span></div>
+                <div class="py-2 flex justify-between"><span>Diagnosis Upcoding</span><span class="font-mono text-success tabular-nums">76.5% → 80.0% (+3.5%)</span></div>
+                <div class="py-2 flex justify-between"><span>Social Security Number</span><span class="font-mono text-success tabular-nums">98.4% → 99.1% (+0.7%)</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+
+</body></html>

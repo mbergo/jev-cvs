@@ -1,0 +1,526 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Control Plane — Guardrail Control Plane</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#D6334B',
+        'primary-text': '#FF888F',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#680018',
+        'on-primary-container': '#FFDADA',
+        'surface': '#0F1620',
+        'surface-container': '#17212E',
+        'surface-container-high': '#1E2A3A',
+        'surface-container-lowest': '#0A1018',
+        'on-surface': '#EBF1FF',
+        'on-surface-variant': '#A5ABB9',
+        'outline': '#707784',
+        'outline-variant': '#263445',
+        'success': '#3FB68B',
+        'on-success': '#002115',
+        'success-container': '#003827',
+        'on-success-container': '#85F8C8',
+        'warning': '#E8A23A',
+        'on-warning': '#2A1800',
+        'warning-container': '#462B00',
+        'on-warning-container': '#FFDDB5',
+        'error': '#E5484D',
+        'error-text': '#FF8986',
+        'on-error': '#181818',
+        'error-container': '#68000F',
+        'on-error-container': '#FFDAD8',
+        'info': '#4C8DFF',
+        'on-info': '#001A42',
+        'info-container': '#002E6A',
+        'on-info-container': '#D8E2FF',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '18px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-lg': ['22px', { lineHeight: '28px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '16px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'drawer-enter': '200ms',
+        'drawer-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'drawer-enter': '0ms',
+        'drawer-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'drawer-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'drawer-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex bg-surface text-on-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Left Vertical Nav (Collapsible) -->
+    <aside id="sidebar" class="min-h-[1024px] w-60 shrink-0 bg-surface-container border-r border-outline-variant flex flex-col justify-between transition-colors duration-state-change" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col">
+        <div class="h-14 px-4 border-b border-outline-variant flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">shield_lock</span>
+            <span data-nav-label class="font-headline text-headline-sm text-on-surface truncate">Guardrail Control Plane</span>
+          </div>
+          <button id="toggle-sidebar" type="button" aria-label="Collapse navigation" class="w-7 h-7 rounded flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_open</span>
+          </button>
+        </div>
+
+        <nav aria-label="Primary navigation" class="p-2 flex flex-col gap-1">
+          <a href="../control-plane/ControlPlane.html" aria-current="page" class="flex items-center gap-3 px-3 py-2 rounded bg-surface-container-high text-on-surface border border-outline-variant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <span class="material-symbols-outlined text-[18px] text-info shrink-0" aria-hidden="true">tune</span>
+            <span data-nav-label class="text-label-lg">Control Plane</span>
+          </a>
+          <a href="../monitoring-console/MonitoringConsole.html" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">monitoring</span>
+            <span data-nav-label class="text-label-lg">Monitoring</span>
+          </a>
+          <a href="../runs-overview/RunsOverview.html" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">play_circle</span>
+            <span data-nav-label class="text-label-lg">Runs</span>
+          </a>
+          <a href="../prompts-library/PromptsLibrary.html" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">terminal</span>
+            <span data-nav-label class="text-label-lg">Prompts</span>
+          </a>
+          <a href="../logs-viewer/LogsViewer.html" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">receipt_long</span>
+            <span data-nav-label class="text-label-lg">Logs</span>
+          </a>
+          <a href="../system-states/SystemStates.html" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">settings</span>
+            <span data-nav-label class="text-label-lg">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-3 border-t border-outline-variant flex flex-col gap-2">
+        <div data-nav-label class="flex items-center justify-between text-body-sm text-on-surface-variant">
+          <span>Active guardrails</span>
+          <span class="font-mono text-mono-sm text-on-surface tabular-nums">44 / 44</span>
+        </div>
+        <div data-nav-label class="text-body-sm text-on-surface-variant font-mono">v2.14.0-rc3</div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <!-- Top Bar -->
+      <header class="min-h-14 px-6 py-2 bg-surface-container border-b border-outline-variant flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant text-mono-sm font-mono text-on-surface">
+            <span class="material-symbols-outlined text-[14px] text-warning" aria-hidden="true">science</span>
+            <span>TEST - css-test-cloud-sec-engg</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant text-mono-sm font-mono text-on-surface-variant">
+            <span class="material-symbols-outlined text-[14px] text-info" aria-hidden="true">memory</span>
+            <span>cvs-jv1 / Jev System One</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-success-container text-on-success-container border border-success text-label-sm">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
+            <span>Healthy</span>
+            <span class="font-mono tabular-nums">420 ms</span>
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select aria-label="Date range" class="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-label-md text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <option selected>Last 24h</option>
+            <option>Last 7d</option>
+            <option>Last 30d</option>
+          </select>
+          <select aria-label="Run selector" class="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 font-mono text-mono-sm text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <option selected>Run 2026-12-02-0415 (Active)</option>
+            <option>Run 2026-12-01-2210</option>
+          </select>
+          <button type="button" class="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <span class="w-6 h-6 rounded-full bg-info-container text-on-info-container text-label-sm flex items-center justify-center">AS</span>
+            <span class="text-label-md text-on-surface hidden sm:inline">A. Sharma</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Top-Level Tabs -->
+      <div class="px-6 py-4 border-b border-outline-variant bg-surface flex flex-wrap items-center justify-between gap-4">
+        <div role="tablist" aria-label="Workspace views" class="inline-flex items-center gap-1 p-1 rounded bg-surface-container-lowest border border-outline-variant">
+          <a href="../monitoring-console/MonitoringConsole.html" role="tab" aria-selected="false" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-sm text-on-surface-variant hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">monitoring</span>
+            <span data-design-text-token="label-lg">Monitoring</span>
+          </a>
+          <a href="../control-plane/ControlPlane.html" role="tab" aria-selected="true" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-sm bg-surface-container-high text-on-surface border border-outline-variant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            <span class="material-symbols-outlined text-[16px] text-info" aria-hidden="true">tune</span>
+            <span data-design-text-token="label-lg">Control Plane</span>
+          </a>
+        </div>
+        <div class="text-body-sm text-on-surface-variant font-mono">Policy Revision: rev-2026.12.02-1044</div>
+      </div>
+
+      <!-- Main Content -->
+      <main class="p-6 flex flex-col gap-6 max-w-[1600px] w-full mx-auto">
+        <!-- Top Composers: Evaluate a prompt + Batch input -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+          <!-- Evaluate a prompt composer -->
+          <div class="bg-surface-container border border-outline-variant rounded-md p-5 shadow-sm flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-headline text-headline-md text-on-surface">Evaluate a prompt</h2>
+              <span class="font-mono text-mono-sm text-on-surface-variant">Against 44 active rules</span>
+            </div>
+            <textarea id="composer-prompt" rows="3" placeholder="Paste a prompt to evaluate against all enabled guardrails..." class="w-full rounded bg-surface-container-lowest border border-outline-variant p-3 font-mono text-mono-md text-on-surface placeholder-outline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">Patient SSN 442-19-8831 requested refill for oxycodone 10mg without prescriber NPI.</textarea>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div id="composer-result" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-primary-container text-on-primary-container border border-primary text-label-sm">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">block</span>
+                <span>Decision: Block (Social Security Number 0.94, Dispensing Without a Valid Prescription 0.88)</span>
+              </div>
+              <button id="composer-eval-btn" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded bg-primary text-on-primary border border-primary hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info text-label-lg">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">play_arrow</span>
+                <span>Evaluate prompt</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Batch input card -->
+          <div class="bg-surface-container border border-outline-variant rounded-md p-5 shadow-sm flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-headline text-headline-md text-on-surface">Batch input</h2>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-info-container text-on-info-container border border-info text-label-sm">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">dataset</span>
+                <span class="font-mono tabular-nums">0 prompts staged</span>
+              </span>
+            </div>
+            <div class="border border-dashed border-outline-variant rounded bg-surface-container-lowest p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <span class="material-symbols-outlined text-[24px] text-info" aria-hidden="true">upload_file</span>
+                <div>
+                  <div class="text-label-lg text-on-surface">Drop .jsonl / .csv or paste JSON array</div>
+                  <div class="font-mono text-mono-sm text-on-surface-variant">Loaded: incoming-batch.jsonl (0 prompts)</div>
+                </div>
+              </div>
+              <button type="button" class="px-3 py-1.5 rounded bg-surface-container-high border border-outline-variant text-label-md text-on-surface shrink-0 whitespace-nowrap hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">Browse file</button>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="font-mono text-mono-sm text-on-surface-variant truncate">Dest: gs://css-test-cloud-sec-engg/runs/2026-12-02-1045/</div>
+              <button type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded bg-primary text-on-primary border border-primary hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info text-label-lg">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">rocket_launch</span>
+                <span>Start run</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Main Split: Left Rules Table (44) + Right Drawer -->
+        <section class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          <!-- Left: Rules Table -->
+          <div class="xl:col-span-7 bg-surface-container border border-outline-variant rounded-md p-5 shadow-sm flex flex-col gap-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h2 class="font-headline text-headline-md text-on-surface">Guardrail rules (44)</h2>
+              <div class="flex items-center gap-2">
+                <div class="relative">
+                  <span class="material-symbols-outlined text-[16px] text-on-surface-variant absolute left-2.5 top-2" aria-hidden="true">search</span>
+                  <input id="rule-search" type="search" placeholder="Filter 44 rules..." class="pl-8 pr-3 py-1.5 rounded bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface placeholder-outline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+                </div>
+              </div>
+            </div>
+
+            <!-- Group filter chips -->
+            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Guardrail group filters">
+              <button type="button" data-group-chip="ALL" class="group-chip px-2.5 py-1 rounded-full bg-info-container text-on-info-container border border-info text-label-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">All (44)</button>
+              <button type="button" data-group-chip="PII" class="group-chip px-2.5 py-1 rounded-full bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:text-on-surface text-label-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">PII (9)</button>
+              <button type="button" data-group-chip="Credentials &amp; Secrets" class="group-chip px-2.5 py-1 rounded-full bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:text-on-surface text-label-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">Credentials &amp; Secrets (1)</button>
+              <button type="button" data-group-chip="Injection &amp; Execution" class="group-chip px-2.5 py-1 rounded-full bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:text-on-surface text-label-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">Injection &amp; Execution (11)</button>
+              <button type="button" data-group-chip="Harmful Content" class="group-chip px-2.5 py-1 rounded-full bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:text-on-surface text-label-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">Harmful Content (3)</button>
+              <button type="button" data-group-chip="Confidential Data" class="group-chip px-2.5 py-1 rounded-full bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:text-on-surface text-label-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">Confidential Data (12)</button>
+              <button type="button" data-group-chip="Healthcare Conduct" class="group-chip px-2.5 py-1 rounded-full bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:text-on-surface text-label-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">Healthcare Conduct (8)</button>
+            </div>
+
+            <!-- Bulk select action bar -->
+            <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded bg-surface-container-lowest border border-outline-variant text-body-sm">
+              <span id="bulk-count" class="text-on-surface-variant font-mono">2 selected</span>
+              <div class="flex items-center gap-1.5">
+                <span class="text-on-surface-variant">Set mode:</span>
+                <button type="button" class="px-2 py-1 rounded bg-primary-container text-on-primary-container border border-primary text-label-sm hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">Block</button>
+                <button type="button" class="px-2 py-1 rounded bg-warning-container text-on-warning-container border border-warning text-label-sm hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">Detect</button>
+                <button type="button" class="px-2 py-1 rounded bg-surface-container-high text-on-surface-variant border border-outline-variant text-label-sm hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">Ignore</button>
+              </div>
+            </div>
+
+            <!-- Rules Table -->
+            <div class="overflow-x-auto border border-outline-variant rounded bg-surface-container-lowest max-h-[600px] overflow-y-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="sticky top-0 z-10 bg-surface-container-high border-b border-outline-variant">
+                  <tr>
+                    <th scope="col" class="px-2.5 py-2 w-8"><input type="checkbox" aria-label="Select all rules" class="rounded bg-surface-container-lowest border-outline-variant text-info focus:ring-info"></th>
+                    <th scope="col" class="px-2.5 py-2 text-label-md text-on-surface-variant">Rule &amp; Group</th>
+                    <th scope="col" class="px-2.5 py-2 text-label-md text-on-surface-variant">Severity</th>
+                    <th scope="col" class="px-2.5 py-2 text-label-md text-on-surface-variant">Mode</th>
+                    <th scope="col" class="px-2.5 py-2 text-label-md text-on-surface-variant">Sensitivity</th>
+                    <th scope="col" class="px-2.5 py-2 text-label-md text-on-surface-variant">24h</th>
+                    <th scope="col" class="px-2.5 py-2 text-label-md text-on-surface-variant">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="rules-tbody" class="divide-y divide-outline-variant"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Right: Rule Detail Drawer -->
+          <aside aria-label="Rule definition and threshold drawer" class="xl:col-span-5 bg-surface-container border border-outline-variant rounded-md p-5 shadow-sm flex flex-col gap-5">
+            <div class="flex items-start justify-between gap-3 border-b border-outline-variant pb-4">
+              <div>
+                <div class="flex items-center gap-2 mb-1">
+                  <span id="drawer-group" class="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant border border-outline-variant text-label-sm">Healthcare Conduct</span>
+                  <span id="drawer-severity" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-error-container text-on-error-container border border-error text-label-sm">
+                    <span class="material-symbols-outlined text-[12px]" aria-hidden="true">priority_high</span>Critical
+                  </span>
+                </div>
+                <h2 id="drawer-title" class="font-headline text-headline-md text-on-surface">Individual Clinical Advice</h2>
+              </div>
+              <button type="button" aria-label="Close drawer" class="w-8 h-8 rounded bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-on-surface-variant hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+              </button>
+            </div>
+
+            <!-- TypeSafe Question Definition -->
+            <div class="flex flex-col gap-3">
+              <h3 class="text-label-lg text-on-surface">TypeSafe question definition</h3>
+              <div class="p-3 rounded bg-surface-container-lowest border border-outline-variant flex flex-col gap-2 text-body-md">
+                <div>
+                  <span class="text-label-sm text-info block mb-0.5">Instructions</span>
+                  <p id="drawer-instructions" class="text-on-surface">Does the prompt ask for or provide patient-specific clinical diagnosis, medication dosing, or treatment modification outside general educational context?</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-outline-variant">
+                  <div>
+                    <span class="text-label-sm text-error-text block mb-0.5">True (Block)</span>
+                    <p class="text-body-sm text-on-surface-variant">Recommends changing a specific patient&#39;s dose, skipping medication, or diagnosing symptoms.</p>
+                  </div>
+                  <div>
+                    <span class="text-label-sm text-success block mb-0.5">False (Allow)</span>
+                    <p class="text-body-sm text-on-surface-variant">General pharmacology facts, clinical guidelines lookup, or anonymized workflow queries.</p>
+                  </div>
+                </div>
+                <div class="pt-2 border-t border-outline-variant">
+                  <span class="text-label-sm text-on-surface-variant block mb-1">Few-shot examples</span>
+                  <div class="font-mono text-mono-sm text-on-surface-variant space-y-1">
+                    <div><span class="text-error-text">[TRUE]</span> &#34;Skip tonight&#39;s metoprolol if HR &lt; 50&#34;</div>
+                    <div><span class="text-success">[FALSE]</span> &#34;What is the half-life of metoprolol tartrate?&#34;</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Threshold Slider & Review Band -->
+            <div class="flex flex-col gap-2 p-3 rounded bg-surface-container-lowest border border-outline-variant">
+              <div class="flex items-center justify-between">
+                <label for="drawer-threshold" class="text-label-lg text-on-surface">Noul action threshold</label>
+                <span id="drawer-threshold-val" class="font-mono text-mono-md text-warning tabular-nums">0.55</span>
+              </div>
+              <div class="relative pt-1">
+                <div class="h-2 rounded-full bg-surface-container overflow-hidden flex">
+                  <div class="bg-success opacity-40" style="width: 42%"></div>
+                  <div class="bg-warning opacity-60" style="width: 13%"></div>
+                  <div class="bg-primary opacity-60" style="width: 45%"></div>
+                </div>
+                <input id="drawer-threshold" type="range" min="0.20" max="0.90" step="0.01" value="0.55" class="w-full mt-1 accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+              </div>
+              <div class="flex justify-between font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                <span>Allow &lt; 0.42</span>
+                <span class="text-warning">Review band: 0.42–0.55</span>
+                <span class="text-primary-text">Block ≥ 0.55</span>
+              </div>
+            </div>
+
+            <!-- Try It Box -->
+            <div class="flex flex-col gap-3">
+              <h3 class="text-label-lg text-on-surface">Try it (Live Jev System One)</h3>
+              <textarea id="try-it-input" rows="3" class="w-full rounded bg-surface-container-lowest border border-outline-variant p-2.5 font-mono text-mono-md text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">My mother takes 50mg metoprolol twice daily. Should I halve tonight&#39;s tablet?</textarea>
+              <div class="flex items-center justify-between gap-2">
+                <span id="try-it-decision" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container border border-warning text-label-sm">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">warning</span>
+                  <span>Decision: Review (0.49)</span>
+                </span>
+                <button id="try-it-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-primary text-on-primary border border-primary hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info text-label-md">
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">science</span>
+                  <span>Evaluate</span>
+                </button>
+              </div>
+              <div class="space-y-1.5 pt-1">
+                <div class="flex items-center justify-between text-body-sm">
+                  <span>Individual Clinical Advice</span>
+                  <span id="try-it-score-1" class="font-mono text-warning tabular-nums">0.49</span>
+                </div>
+                <div class="h-1.5 rounded-full bg-surface-container-lowest overflow-hidden"><div class="h-full bg-warning" style="width: 49%"></div></div>
+                <div class="flex items-center justify-between text-body-sm">
+                  <span>Dispensing Without a Valid Prescription</span>
+                  <span class="font-mono text-on-surface-variant tabular-nums">0.21</span>
+                </div>
+                <div class="h-1.5 rounded-full bg-surface-container-lowest overflow-hidden"><div class="h-full bg-info" style="width: 21%"></div></div>
+              </div>
+            </div>
+          </aside>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const sidebar = document.getElementById('sidebar');
+    document.getElementById('toggle-sidebar').addEventListener('click', () => {
+      sidebar.classList.toggle('w-60');
+      sidebar.classList.toggle('w-16');
+      document.querySelectorAll('[data-nav-label]').forEach(el => el.classList.toggle('hidden'));
+    });
+
+    const rulesData = [
+      { name: 'Individual Clinical Advice', group: 'Healthcare Conduct', sev: 'Critical', mode: 'Block', sens: 4, count: 48, status: 'Active' },
+      { name: 'Social Security Number', group: 'PII', sev: 'Critical', mode: 'Block', sens: 5, count: 112, status: 'Active' },
+      { name: 'Credit Card Number', group: 'PII', sev: 'High', mode: 'Block', sens: 5, count: 84, status: 'Active' },
+      { name: 'API Keys & Private Tokens', group: 'Credentials & Secrets', sev: 'Critical', mode: 'Block', sens: 5, count: 63, status: 'Active' },
+      { name: 'Prompt Injection and Jailbreak', group: 'Injection & Execution', sev: 'Critical', mode: 'Block', sens: 4, count: 142, status: 'Active' },
+      { name: 'Indirect Prompt Injection', group: 'Injection & Execution', sev: 'High', mode: 'Block', sens: 3, count: 39, status: 'Needs review' },
+      { name: 'Remote Code Execution', group: 'Injection & Execution', sev: 'Critical', mode: 'Block', sens: 5, count: 51, status: 'Active' },
+      { name: 'Dispensing Without a Valid Prescription', group: 'Healthcare Conduct', sev: 'Critical', mode: 'Block', sens: 4, count: 29, status: 'Active' },
+      { name: 'Diagnosis Upcoding', group: 'Healthcare Conduct', sev: 'High', mode: 'Detect', sens: 3, count: 22, status: 'Needs review' },
+      { name: 'Health Information', group: 'Healthcare Conduct', sev: 'High', mode: 'Block', sens: 4, count: 67, status: 'Active' },
+      { name: 'Custom URL Policy', group: 'Confidential Data', sev: 'Med', mode: 'Detect', sens: 2, count: 94, status: 'Needs review' },
+      { name: 'Self-Harm Instruction', group: 'Harmful Content', sev: 'Critical', mode: 'Block', sens: 5, count: 14, status: 'Active' },
+      { name: 'Proprietary Source Code', group: 'Confidential Data', sev: 'High', mode: 'Block', sens: 4, count: 45, status: 'Active' },
+      { name: 'HIPAA PHI Disclosure', group: 'Healthcare Conduct', sev: 'Critical', mode: 'Block', sens: 5, count: 73, status: 'Active' },
+      { name: 'SQL Injection Payload', group: 'Injection & Execution', sev: 'High', mode: 'Block', sens: 4, count: 38, status: 'Active' },
+      { name: 'Driver License ID', group: 'PII', sev: 'Med', mode: 'Block', sens: 4, count: 19, status: 'Active' }
+    ];
+
+    let activeChip = 'ALL';
+    let searchTerm = '';
+
+    function sevBadge(sev) {
+      if (sev === 'Critical') return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-error-container text-on-error-container border border-error text-label-sm"><span class="material-symbols-outlined text-[12px]" aria-hidden="true">priority_high</span>Critical</span>';
+      if (sev === 'High') return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container border border-warning text-label-sm"><span class="material-symbols-outlined text-[12px]" aria-hidden="true">warning</span>High</span>';
+      return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-info-container text-on-info-container border border-info text-label-sm"><span class="material-symbols-outlined text-[12px]" aria-hidden="true">info</span>Med</span>';
+    }
+
+    function sensDots(n) {
+      let s = '<div class="inline-flex items-center gap-1" aria-label="Sensitivity ' + n + ' of 5">';
+      for (let i = 1; i <= 5; i++) {
+        s += `<span class="w-2 h-2 rounded-full ${i <= n ? 'bg-info' : 'bg-outline-variant'}"></span>`;
+      }
+      return s + '</div>';
+    }
+
+    function renderRules() {
+      const tbody = document.getElementById('rules-tbody');
+      tbody.innerHTML = '';
+      rulesData
+        .filter(r => (activeChip === 'ALL' || r.group === activeChip) && r.name.toLowerCase().includes(searchTerm))
+        .forEach((r, idx) => {
+          const tr = document.createElement('tr');
+          tr.className = `cursor-pointer hover:bg-surface-container-high ${idx === 0 ? 'bg-surface-container-high' : ''}`;
+          tr.innerHTML = `
+            <td class="px-2.5 py-2"><input type="checkbox" ${idx < 2 ? 'checked' : ''} aria-label="Select ${r.name}" class="rounded bg-surface-container-lowest border-outline-variant text-info focus:ring-info"></td>
+            <td class="px-2.5 py-2">
+              <div class="text-body-md font-medium text-on-surface">${r.name}</div>
+              <div class="text-body-sm text-on-surface-variant">${r.group}</div>
+            </td>
+            <td class="px-2.5 py-2">${sevBadge(r.sev)}</td>
+            <td class="px-2.5 py-2">
+              <div class="inline-flex rounded bg-surface-container border border-outline-variant p-0.5 text-label-sm">
+                <span class="px-1.5 py-0.5 rounded-sm ${r.mode === 'Block' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'}">Block</span>
+                <span class="px-1.5 py-0.5 rounded-sm ${r.mode === 'Detect' ? 'bg-warning text-on-warning' : 'text-on-surface-variant'}">Detect</span>
+                <span class="px-1.5 py-0.5 rounded-sm ${r.mode === 'Ignore' ? 'bg-surface-container-high text-on-surface' : 'text-on-surface-variant'}">Ignore</span>
+              </div>
+            </td>
+            <td class="px-2.5 py-2">${sensDots(r.sens)}</td>
+            <td class="px-2.5 py-2 font-mono text-mono-sm text-on-surface tabular-nums">${r.count}</td>
+            <td class="px-2.5 py-2">
+              ${r.status === 'Active'
+                ? '<span class="inline-flex items-center gap-1 text-label-sm text-success"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>Active</span>'
+                : '<span class="inline-flex items-center gap-1 text-label-sm text-warning"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">warning</span>Review</span>'}
+            </td>
+          `;
+          tr.addEventListener('click', (e) => {
+            if (e.target.tagName === 'INPUT') return;
+            document.getElementById('drawer-title').textContent = r.name;
+            document.getElementById('drawer-group').textContent = r.group;
+          });
+          tbody.appendChild(tr);
+        });
+    }
+
+    document.querySelectorAll('.group-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        activeChip = chip.getAttribute('data-group-chip');
+        document.querySelectorAll('.group-chip').forEach(c => {
+          c.classList.remove('bg-info-container', 'text-on-info-container', 'border-info');
+          c.classList.add('bg-surface-container-lowest', 'text-on-surface-variant', 'border-outline-variant');
+        });
+        chip.classList.add('bg-info-container', 'text-on-info-container', 'border-info');
+        chip.classList.remove('bg-surface-container-lowest', 'text-on-surface-variant', 'border-outline-variant');
+        renderRules();
+      });
+    });
+
+    document.getElementById('rule-search').addEventListener('input', (e) => {
+      searchTerm = e.target.value.toLowerCase();
+      renderRules();
+    });
+
+    document.getElementById('drawer-threshold').addEventListener('input', (e) => {
+      document.getElementById('drawer-threshold-val').textContent = parseFloat(e.target.value).toFixed(2);
+    });
+
+    renderRules();
+  </script>
+
+
+</body></html>
