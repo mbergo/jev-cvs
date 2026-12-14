@@ -173,6 +173,15 @@ const ACTION_TONE: Record<TriggeredRule["actionTaken"], { chip: string; label: s
 
 // ─── App ───────────────────────────────────────────────────────────────────
 
+/** Host of the model endpoint the server reports, for the header: it names who answers the questions. */
+function modelHost(endpoint?: string): string {
+  try {
+    return endpoint ? new URL(endpoint).host : "model";
+  } catch {
+    return "model";
+  }
+}
+
 export default function App() {
   const [rules, setRules] = useState<ReadonlyArray<ControlPlaneRule>>(INITIAL_CONTROL_PLANE_RULES);
   const [prompt, setPrompt] = useState(INITIAL_CONTROL_PLANE_RULES[0].sampleViolationPrompt);
@@ -191,7 +200,7 @@ export default function App() {
   const [wire, setWire] = useState<WireEntry | null>(null);
   const wireSeq = useRef(0);
   const [error, setError] = useState<string | null>(null);
-  const [status, setStatus] = useState<{ connected: boolean; model: string; error?: string } | null>(null);
+  const [status, setStatus] = useState<{ connected: boolean; model: string; endpoint?: string; error?: string } | null>(null);
   const [editing, setEditing] = useState<ControlPlaneRule | null>(null);
   const [draft, setDraft] = useState({ ask: "", yes: "", no: "", examples: "", sample: "" });
 
@@ -381,7 +390,7 @@ export default function App() {
           <div className="hidden lg:flex items-center gap-3 text-sm whitespace-nowrap">
             <span className="flex items-center gap-2 px-3 py-1.5 rounded-[3px] border border-canvas/20 text-canvas/90">
               <span className={`w-2 h-2 rounded-full ${status?.connected ? "bg-allow-on-ink" : status ? "bg-block-on-ink" : "bg-canvas/50 animate-pulse"}`} />
-              {status ? (status.connected ? <>api.typesafe.ai <span className="font-mono text-[13px] text-canvas/60">{result?.typesafeInternals.model ?? status.model}</span></> : `Offline: ${status.error}`) : "Connecting…"}
+              {status ? (status.connected ? <>{modelHost(status.endpoint)} <span className="font-mono text-[13px] text-canvas/60">{result?.typesafeInternals.model ?? status.model}</span></> : `Offline: ${status.error}`) : "Connecting…"}
             </span>
             <span className="px-3 py-1.5 rounded-[3px] border border-canvas/20 text-canvas/75 font-mono text-[13px]">
               <span className="text-block-on-ink font-semibold">{counts.block}</span> enforce · <span className="text-alert-on-ink font-semibold">{counts.alert}</span> alert · {counts.ignore} ignore
