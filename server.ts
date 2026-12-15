@@ -19,10 +19,21 @@ import { GUARDRAIL_TEST_FIXTURES } from "./src/guardrails/evaluator.test";
 import {
   MODEL_ENDPOINT,
   MODEL_NAME,
+  MODEL_PROVIDER,
   MODEL_STATUS_URL,
   modelAuthHeaders,
   runGuard,
 } from "./server/guard";
+import {
+  GATEWAY,
+  missingGatewaySettings,
+  nodesInSync,
+  readPolicy,
+  rulesAsInGateway,
+  rulesFromPolicy,
+  writePolicy,
+} from "./server/gateway";
+import { INITIAL_CONTROL_PLANE_RULES } from "./src/data/controlPlaneRules";
 import { DEFAULT_RULE_MODE, SERVER_RULES } from "./server/rules";
 import { GUARD_LOG_FILE, logError, logResult, newLogId } from "./server/guardLog";
 import { lastApiEvent, onGuardEvent, publishGuardEvent } from "./server/events";
@@ -34,12 +45,53 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT ?? 3000);
 
 async function startServer() {
+  if (MODEL_PROVIDER === "gateway") {
+    const missing = missingGatewaySettings();
+    if (missing.length) {
+      console.error(`MODEL_PROVIDER=gateway needs ${missing.join(", ")}. Not starting.`);
+      process.exit(1);
+    }
+  }
   const app = express();
   app.use(express.json({ limit: "2mb" }));
 
   // Endpoint 0: Live model endpoint access & models check (no fallback).
   // The API key is optional: sent as a Bearer header only when configured.
   app.get("/api/typesafe-status", async (_req, res) => {
+    if (MODEL_PROVIDER === "gateway") {
+      // Gateway mode: "connected" means the policy can be read in Konnect and the data plane has it.
+      const base = {
+        endpoint: GATEWAY.url,
+        model: GATEWAY.decisionModel,
+        defaultRuleMode: null,
+        gateway: true,
+      };
+      try {
+        const policy = await readPolicy();
+        const inSync = await nodesInSync();
+        res.json({
+          ...base,
+          connected: true,
+          model: policy.config?.model ?? GATEWAY.decisionModel,
+          policy: { name: policy.name, updatedAt: policy.updated_at ?? null, inSync },
+          gatewayRules: rulesFromPolicy(
+            policy.config ?? {},
+            INITIAL_CONTROL_PLANE_RULES.map((r) => r.id),
+            Object.fromEntries(
+              INITIAL_CONTROL_PLANE_RULES.map((r) => [r.id, r.typesafeQuestion.examples])
+            )
+          ),
+        });
+      } catch (err: unknown) {
+        res.status(502).json({
+          ...base,
+          connected: false,
+          error: err instanceof Error ? err.message : "Konnect unreachable",
+        });
+      }
+      return;
+    }
+
     try {
       const modelsResp = await fetch(MODEL_STATUS_URL, {
         method: "GET",
@@ -142,16 +194,22 @@ async function startServer() {
       return;
     }
 
-    const rules: ReadonlyArray<ControlPlaneRule> = Array.isArray(
+    const sentRules: ReadonlyArray<ControlPlaneRule> | null = Array.isArray(
       req.body?.rules
     )
       ? req.body.rules
-      : SERVER_RULES;
+      : null;
 
     const logId = newLogId();
     const startedAt = Date.now();
     const t0 = performance.now();
     try {
+      // Without rules from the caller: in gateway mode the modes are the ones the gateway policy holds.
+      const rules =
+        sentRules ??
+        (MODEL_PROVIDER === "gateway"
+          ? await rulesAsInGateway(INITIAL_CONTROL_PLANE_RULES)
+          : SERVER_RULES);
       const result = await runGuard(rawPrompt, rules);
       const durationMs = Math.round(performance.now() - t0);
       logResult({ id: logId, ...result.log });
@@ -181,6 +239,45 @@ async function startServer() {
 
   // Endpoint 3: Server-sent events — every evaluation (studio or guard API) is
   // broadcast here so the UI can mirror guard API traffic live.
+  // Gateway mode: the switches and the Edit form are the guardrail policy stored in Konnect.
+  app.put("/api/gateway/policy", async (req, res) => {
+    if (MODEL_PROVIDER !== "gateway") {
+      res.status(404).json({ error: "Not in gateway mode." });
+      return;
+    }
+    // A browser cannot send this header across origins without a preflight this server does not answer.
+    if (req.get("X-Requested-With") !== "guardrail-studio") {
+      res.status(403).json({ error: "missing X-Requested-With" });
+      return;
+    }
+    const known = new Set(INITIAL_CONTROL_PLANE_RULES.map((r) => r.id));
+    const rules = Array.isArray(req.body?.rules) ? (req.body.rules as ControlPlaneRule[]) : null;
+    const valid =
+      rules !== null &&
+      rules.length === known.size &&
+      rules.every(
+        (r) =>
+          r &&
+          known.has(r.id) &&
+          (r.mode === "Block" || r.mode === "Detect" || r.mode === "Ignore") &&
+          typeof r.typesafeQuestion?.instructions === "string" &&
+          typeof r.typesafeQuestion?.trueDescription === "string" &&
+          typeof r.typesafeQuestion?.falseDescription === "string" &&
+          Array.isArray(r.typesafeQuestion?.examples)
+      ) &&
+      new Set(rules.map((r) => r.id)).size === known.size;
+    if (!valid) {
+      res.status(400).json({ error: "rules must be the full list of guardrails, each with a mode and a question." });
+      return;
+    }
+    try {
+      res.json(await writePolicy(rules));
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Could not store the policy.";
+      res.status(message.startsWith("At least one guardrail") ? 400 : 502).json({ error: message });
+    }
+  });
+
   app.get("/api/events", (req, res) => {
     res.set({
       "Content-Type": "text/event-stream",

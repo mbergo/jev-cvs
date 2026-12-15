@@ -53,6 +53,8 @@ interface EvalResult {
     | { decision: "block"; category: string; reason: string }
     | { decision: "redact"; category: string };
   triggeredRules: TriggeredRule[];
+  /** Gateway mode only: what the AI Gateway did with the request. */
+  gateway?: { route: string; httpStatus: number; decision: "block" | "allow"; blockedBy: string | null; upstreamModel: string | null; upstreamAnswer: string | null };
   typesafeInternals: {
     endpoint: string;
     httpStatus?: number;
@@ -173,6 +175,33 @@ const ACTION_TONE: Record<TriggeredRule["actionTaken"], { chip: string; label: s
 
 // ─── App ───────────────────────────────────────────────────────────────────
 
+interface GatewayRule {
+  mode: RuleEnforcementMode;
+  question?: { instructions: string; trueDescription: string; falseDescription: string; examples: string[] };
+}
+
+/** The rules as the gateway policy has them: its mode for each, and its question text when it holds one. */
+export function mergeGatewayRules(rules: ReadonlyArray<ControlPlaneRule>, fromGateway: Record<string, GatewayRule>): ControlPlaneRule[] {
+  return rules.map((r) => {
+    const g = fromGateway[r.id];
+    if (!g) return r;
+    return { ...r, mode: g.mode, typesafeQuestion: g.question ? { ...r.typesafeQuestion, ...g.question } : r.typesafeQuestion };
+  });
+}
+
+/** One guardrail question in the shape the Gemini Decisions API takes, which is what the gateway policy stores. */
+function googleQuestion(q: { ask: string; yes: string; no: string; examples: string }) {
+  const examples = q.examples.split("\n").map((s) => s.trim()).filter(Boolean);
+  return {
+    type: "noul",
+    instructions: q.ask.trim(),
+    criteria: {
+      true_description: examples.length ? `${q.yes.trim()} Examples: ${examples.join(" | ")}` : q.yes.trim(),
+      false_description: q.no.trim(),
+    },
+  };
+}
+
 /** Host of the model endpoint the server reports, for the header: it names who answers the questions. */
 function modelHost(endpoint?: string): string {
   try {
@@ -200,7 +229,12 @@ export default function App() {
   const [wire, setWire] = useState<WireEntry | null>(null);
   const wireSeq = useRef(0);
   const [error, setError] = useState<string | null>(null);
-  const [status, setStatus] = useState<{ connected: boolean; model: string; endpoint?: string; error?: string } | null>(null);
+  const [status, setStatus] = useState<{ connected: boolean; model: string; endpoint?: string; error?: string; gateway?: boolean; policy?: { name: string; updatedAt: string | null; inSync: boolean } } | null>(null);
+  // Gateway mode: the switches are the guardrail policy of the AI Gateway, stored in Konnect.
+  const gw = status?.gateway === true;
+  const dm = gw ? "Gemini" : "Jev"; // the decision model, as the screen names it
+  const [saving, setSaving] = useState(false);
+  const [savedNote, setSavedNote] = useState<string | null>(null);
   const [editing, setEditing] = useState<ControlPlaneRule | null>(null);
   const [draft, setDraft] = useState({ ask: "", yes: "", no: "", examples: "", sample: "" });
 
@@ -220,6 +254,9 @@ export default function App() {
       if (m === "Block" || m === "Detect" || m === "Ignore") {
         setRules((prev) => prev.map((r) => ({ ...r, mode: m })));
       }
+      // Gateway mode: show the policy as it is stored in Konnect (modes and question text).
+      const fromGateway = (s as { gatewayRules?: Record<string, GatewayRule> }).gatewayRules;
+      if (fromGateway) setRules((prev) => mergeGatewayRules(prev, fromGateway));
     }).catch(() => setStatus({ connected: false, model: "jev-latest", error: "unreachable" }));
   }, []);
 
@@ -289,9 +326,32 @@ export default function App() {
     try { setResult(await evaluate(p, r)); setRunId((n) => n + 1); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   }
 
-  function applyRules(next: ReadonlyArray<ControlPlaneRule>) {
+  // Saves are sent one after another, each carrying the newest rules, so a quick run of clicks
+  // ends with the gateway holding what the screen shows.
+  const saveChain = useRef<Promise<void>>(Promise.resolve());
+  const saveSeq = useRef(0);
+  async function applyRules(next: ReadonlyArray<ControlPlaneRule>) {
+    const before = rules;
     setRules(next);
-    if (result) run(prompt, next);
+    if (!gw) { if (result) run(prompt, next); return; }
+    const seq = ++saveSeq.current;
+    setSaving(true); setSavedNote(null); setError(null);
+    const job = saveChain.current.then(async () => {
+      if (seq !== saveSeq.current) return; // a newer change is queued behind this one
+      const res = await fetch("/api/gateway/policy", { method: "PUT", headers: { "Content-Type": "application/json", "X-Requested-With": "guardrail-studio" }, body: JSON.stringify({ rules: next }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+      setSavedNote(data.syncedS != null ? `Gateway policy updated · live in ${data.syncedS}s` : "Gateway policy stored · data plane has not confirmed yet");
+    });
+    saveChain.current = job.catch(() => undefined);
+    try {
+      await job;
+      if (seq === saveSeq.current && result) run(prompt, next);
+    } catch (e) {
+      if (seq === saveSeq.current) { setRules(before); setError(`Gateway policy not saved: ${e instanceof Error ? e.message : String(e)}`); }
+    } finally {
+      if (seq === saveSeq.current) setSaving(false);
+    }
   }
 
   function testRule(rule: ControlPlaneRule) {
@@ -383,7 +443,7 @@ export default function App() {
               <ShieldCheck className="w-5 h-5 text-canvas" />
             </div>
             <div className="min-w-0">
-              <div className="font-mono text-[11px] font-medium tracking-[0.18em] uppercase text-canvas/60">TypeSafe · Guardrail Studio</div>
+              <div className="font-mono text-[11px] font-medium tracking-[0.18em] uppercase text-canvas/60">{gw ? "Kong AI Gateway · Guardrail Studio" : "TypeSafe · Guardrail Studio"}</div>
               <h1 className="font-display text-[22px] leading-tight font-medium tracking-tight truncate">Non-autoregressive guardrails for AI gateways</h1>
             </div>
           </div>
@@ -395,7 +455,7 @@ export default function App() {
             <span className="px-3 py-1.5 rounded-[3px] border border-canvas/20 text-canvas/75 font-mono text-[13px]">
               <span className="text-block-on-ink font-semibold">{counts.block}</span> enforce · <span className="text-alert-on-ink font-semibold">{counts.alert}</span> alert · {counts.ignore} ignore
             </span>
-            <button type="button" onClick={() => applyRules(INITIAL_CONTROL_PLANE_RULES)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] text-canvas/70 hover:text-canvas hover:bg-canvas/10 cursor-pointer"><RotateCcw className="w-3.5 h-3.5" />Reset</button>
+            <button type="button" onClick={() => applyRules(gw ? INITIAL_CONTROL_PLANE_RULES.map((r) => ({ ...r, mode: "Block" as RuleEnforcementMode })) : INITIAL_CONTROL_PLANE_RULES)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] text-canvas/70 hover:text-canvas hover:bg-canvas/10 cursor-pointer"><RotateCcw className="w-3.5 h-3.5" />Reset</button>
           </div>
         </div>
         <div className="signal-band" />
@@ -410,7 +470,7 @@ export default function App() {
               Every prompt entering the gateway is checked against <em className="italic text-jev">{activeCount} active guardrails</em> in a single call.
             </p>
             <p className="mt-4 text-[1.0625rem] leading-relaxed text-ink-2">
-              Jev answers one yes/no question per guardrail; plain policy code turns those probabilities into <span className="font-semibold text-allow">Allow</span>, <span className="font-semibold text-alert">Alert</span> or <span className="font-semibold text-block">Block</span>. No regex.
+              {gw ? "The AI Gateway asks Gemini one yes/no question per guardrail; its policy turns those probabilities into " : "Jev answers one yes/no question per guardrail; plain policy code turns those probabilities into "}<span className="font-semibold text-allow">Allow</span>, <span className="font-semibold text-alert">Alert</span> or <span className="font-semibold text-block">Block</span>. No regex.
             </p>
           </div>
 
@@ -445,10 +505,11 @@ export default function App() {
                 <Zap className="w-4 h-4 text-alert" />{batchBusy ? `Running ${batchDone}/${rules.length}…` : `Run all ${rules.length} presets`}
               </button>
               <div className="ml-auto flex items-center gap-5 pl-2">
-                <Switch on={inside} onToggle={() => setInside((v) => !v)} label="Inside Jev" tone="bg-jev" />
+                <Switch on={inside} onToggle={() => setInside((v) => !v)} label={`Inside ${dm}`} tone="bg-jev" />
                 <Switch on={wireOn} onToggle={() => setWireOn((v) => !v)} label="Live wire" tone="bg-ink" />
               </div>
             </div>
+            {gw && (saving || savedNote) && <div className="rounded-[3px] border border-line-strong bg-raised/60 px-4 py-2.5 text-sm text-ink-2">{saving ? "Saving the guardrail policy to the AI Gateway…" : savedNote}</div>}
             {error && <div className="rounded-[3px] border border-block/30 bg-block/10 px-4 py-3 text-sm text-block break-words">{error}</div>}
           </div>
 
@@ -474,6 +535,14 @@ export default function App() {
                 {verdict === "redact" && "Forwarded with a notice: guardrails in Alert mode fired."}
                 {verdict === "allow" && "Clean. The request was forwarded to the LLM."}
               </p>
+              {result.gateway && (
+                <div className="mt-4 rounded-[4px] bg-surface/70 border border-line p-4 text-[15px] leading-relaxed text-ink-2">
+                  <div className="eyebrow mb-1">AI Gateway · HTTP {result.gateway.httpStatus}</div>
+                  {result.gateway.decision === "block"
+                    ? <>Halted by <span className="font-mono text-[13px] text-ink">{result.gateway.blockedBy}</span>. The model behind the route never saw the prompt.</>
+                    : <><span className="font-medium text-ink">{result.gateway.upstreamModel ?? "The model behind the route"}</span> answered: <span className="text-ink">{result.gateway.upstreamAnswer || "(empty answer)"}</span></>}
+                </div>
+              )}
               {result.triggeredRules.length > 0 && (
                 <div className="mt-5">
                   <div className="eyebrow mb-2.5">Guardrails that fired</div>
@@ -573,14 +642,21 @@ export default function App() {
               <ol className="mt-7">
                 {[
                   { title: "AI application", body: "A user writes a prompt." },
+                  ...(gw ? [
+                    { title: "Kong AI Gateway", body: "The prompt enters the gateway route as a chat completion. The guardrail policy runs before anything is forwarded." },
+                    { title: "Gemini", body: "Gemini Decisions API, POST /decisions. Answers every guardrail question in one call." },
+                    { title: "Gateway policy", body: `Halts the request when a guardrail in Enforce reaches ${TYPESAFE_THRESHOLDS.noulAction.toFixed(2)}; guardrails in Alert only report their probability.` },
+                    { title: "Decision", body: "Blocked at the gateway, or forwarded to the model behind the route (Kimi)." },
+                  ] : [
                   { title: "Policy server", body: "This demo. Receives the prompt and builds one yes/no question per guardrail." },
                   { title: "Jev", body: "TypeSafe API, POST /v1/systemone. Answers every question in one call." },
                   { title: "Policy code", body: `Compares each probability with ${TYPESAFE_THRESHOLDS.noulAction.toFixed(2)} (triggered) and ${TYPESAFE_THRESHOLDS.noulReview.toFixed(2)} (review), then applies the mode of each guardrail.` },
                   { title: "Decision", body: "Allow, Alert or Block." },
+                  ]),
                 ].map((step, i, all) => (
                   <li key={step.title} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-4">
                     <div className="flex flex-col items-center">
-                      <span className={`w-8 h-8 rounded-full flex items-center justify-center font-display text-base ${step.title === "Jev" ? "bg-jev text-white" : "bg-ink text-canvas"}`}>{i + 1}</span>
+                      <span className={`w-8 h-8 rounded-full flex items-center justify-center font-display text-base ${step.title === "Jev" || step.title === "Gemini" ? "bg-jev text-white" : "bg-ink text-canvas"}`}>{i + 1}</span>
                       {i < all.length - 1 && <span className="flex-1 w-px bg-line-strong my-1" />}
                     </div>
                     <div className={i < all.length - 1 ? "pb-5" : ""}>
@@ -591,22 +667,22 @@ export default function App() {
                 ))}
               </ol>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-7">
-                <div className="rounded-[4px] bg-raised/60 border border-line p-4 text-[15px] leading-relaxed text-ink-2"><div className="eyebrow mb-1">Sent to Jev</div>The prompt and {activeCount} guardrail questions, in a single request.</div>
-                <div className="rounded-[4px] bg-raised/60 border border-line p-4 text-[15px] leading-relaxed text-ink-2"><div className="eyebrow mb-1">Returned by Jev</div>One probability per question. Jev does not make the decision.</div>
+                <div className="rounded-[4px] bg-raised/60 border border-line p-4 text-[15px] leading-relaxed text-ink-2"><div className="eyebrow mb-1">Sent to {dm}</div>The prompt and {activeCount} guardrail questions, in a single request.</div>
+                <div className="rounded-[4px] bg-raised/60 border border-line p-4 text-[15px] leading-relaxed text-ink-2"><div className="eyebrow mb-1">Returned by {dm}</div>One probability per question. {dm} does not make the decision.</div>
               </div>
             </section>
           )}
 
           {/* What Jev lets you configure — shown here when Inside Jev is off */}
-          {!inside && <JevConfig />}
+          {!inside && <JevConfig google={gw} />}
 
           {/* Raw data */}
           {result && (
             <div className="flex flex-col gap-3">
-              <Collapsible title="Request sent to POST /v1/systemone">
+              <Collapsible title={gw ? "Questions the gateway policy sends to POST /decisions" : "Request sent to POST /v1/systemone"}>
                 <pre className="text-[13px] leading-relaxed font-mono text-term-ink overflow-auto max-h-96 bg-term p-5 rounded-[4px] border border-term-line">{JSON.stringify({ model: result.typesafeInternals.requestPayload.model ?? "jev-latest", state: result.typesafeInternals.requestPayload.state, questions: result.typesafeInternals.requestPayload.questions }, null, 2)}</pre>
               </Collapsible>
-              <Collapsible title="Raw answers from Jev">
+              <Collapsible title={`Raw answers from ${dm}`}>
                 <pre className="text-[13px] leading-relaxed font-mono text-term-ink overflow-auto max-h-96 bg-term p-5 rounded-[4px] border border-term-line">{JSON.stringify(result.typesafeInternals.rawAnswers, null, 2)}</pre>
               </Collapsible>
             </div>
@@ -631,8 +707,8 @@ export default function App() {
             </div>
             <p className="mt-2 text-sm leading-relaxed text-ink-3">
               {inside
-                ? "Probability that the current prompt violates each guardrail, as returned by Jev."
-                : <>Each bar is P(yes) from Jev for the current prompt. The tick marks the action threshold ({result?.typesafeInternals.thresholds.noulAction ?? TYPESAFE_THRESHOLDS.noulAction}); <span className="font-semibold text-review">blue</span> is the review band.</>}
+                ? `Probability that the current prompt violates each guardrail, as returned by ${dm}.`
+                : <>Each bar is P(yes) from {dm} for the current prompt. The tick marks the action threshold ({result?.typesafeInternals.thresholds.noulAction ?? TYPESAFE_THRESHOLDS.noulAction}); <span className="font-semibold text-review">blue</span> is the review band.</>}
             </p>
           </div>
 
@@ -642,7 +718,7 @@ export default function App() {
                 <thead className="sticky top-0 bg-surface z-[1] font-mono text-[11px] uppercase tracking-[0.12em] text-ink-3">
                   <tr>
                     <th className="px-6 py-3 font-semibold text-left w-[30%]">Guardrail</th>
-                    <th className="px-3 py-3 font-semibold text-left">Question sent to Jev</th>
+                    <th className="px-3 py-3 font-semibold text-left">Question sent to {dm}</th>
                     <th className="px-6 py-3 font-semibold text-right w-28">Probability</th>
                   </tr>
                 </thead>
@@ -714,16 +790,16 @@ export default function App() {
           <form onSubmit={saveEdit} onClick={(e) => e.stopPropagation()} className="card bg-surface shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-7 flex flex-col gap-4">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <div className="eyebrow mb-1">Edit guardrail — the question is the configuration</div>
+                <div className="eyebrow mb-1">{gw ? "Edit guardrail — Gemini Decisions question, stored in the gateway policy" : "Edit guardrail — the question is the configuration"}</div>
                 <h3 className="section-title">{editing.name}</h3>
               </div>
               <button type="button" onClick={() => setEditing(null)} aria-label="Close" className="p-1 rounded-[3px] text-ink-3 hover:text-ink hover:bg-raised cursor-pointer"><X className="w-5 h-5" /></button>
             </div>
             {([
-              ["ask", "Question (one yes/no)", 2],
-              ["yes", "criteria.true: what counts as yes", 2],
-              ["no", "criteria.false: what counts as no", 2],
-              ["examples", "Examples of a yes (one per line)", 3],
+              ["ask", gw ? "instructions: the question (one yes/no)" : "Question (one yes/no)", 2],
+              ["yes", gw ? "criteria.true_description: what counts as yes" : "criteria.true: what counts as yes", 2],
+              ["no", gw ? "criteria.false_description: what counts as no" : "criteria.false: what counts as no", 2],
+              ["examples", gw ? "Examples of a yes (one per line; appended to true_description)" : "Examples of a yes (one per line)", 3],
               ["sample", "Test prompt", 2],
             ] as const).map(([k, label, rows]) => (
               <label key={k} className="text-sm font-medium text-ink-2 flex flex-col gap-1.5">
@@ -731,9 +807,15 @@ export default function App() {
                 <textarea rows={rows} value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} className="bg-canvas border border-line-strong rounded-[3px] px-3.5 py-2.5 text-[15px] font-normal leading-relaxed text-ink focus:outline-none focus:border-ink" />
               </label>
             ))}
+            {gw && (
+              <div className="text-sm font-medium text-ink-2 flex flex-col gap-1.5">
+                Stored in the gateway policy as (Gemini Decisions API question)
+                <pre className="text-[13px] leading-relaxed font-mono text-term-ink overflow-auto max-h-56 bg-term p-4 rounded-[4px] border border-term-line">{JSON.stringify({ [editing.id]: googleQuestion(draft) }, null, 2)}</pre>
+              </div>
+            )}
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setEditing(null)} className="btn px-4 py-2 text-sm border border-line-strong hover:bg-raised">Cancel</button>
-              <button type="submit" className="btn px-4 py-2 text-sm bg-ink hover:bg-ink/85 text-canvas">Save & re-evaluate</button>
+              <button type="submit" className="btn px-4 py-2 text-sm bg-ink hover:bg-ink/85 text-canvas">{gw ? "Save to the gateway" : "Save & re-evaluate"}</button>
             </div>
           </form>
         </div>

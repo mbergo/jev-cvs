@@ -20,6 +20,12 @@ import {
   TYPESAFE_THRESHOLDS,
 } from "../src/guardrails/typesafe";
 import type { GuardLogFields } from "./guardLog";
+import {
+  DEFAULT_THRESHOLD,
+  GATEWAY,
+  questionForRule,
+  sendThroughGateway,
+} from "./gateway";
 
 // Model backend endpoint. Set MODEL_API_BASE in .env to point the guard at any
 // System One-compatible host (region, proxy, local shim); trailing slashes are
@@ -42,14 +48,16 @@ export const MODEL_API_KEY = (
  *   gemini               POST ${MODEL_API_BASE}/decisions, body { model, input, questions }, x-goog-api-key
  * The questions and the answers have the same shape in both; with gemini the state travels as JSON text.
  */
-export const MODEL_PROVIDER: "systemone" | "gemini" =
-  process.env.MODEL_PROVIDER?.trim().toLowerCase() === "gemini"
-    ? "gemini"
-    : "systemone";
+export const MODEL_PROVIDER: "systemone" | "gemini" | "gateway" = (() => {
+  const v = process.env.MODEL_PROVIDER?.trim().toLowerCase();
+  return v === "gemini" || v === "gateway" ? v : "systemone";
+})();
 export const MODEL_ENDPOINT =
-  MODEL_PROVIDER === "gemini"
-    ? `${MODEL_API_BASE}/decisions`
-    : `${MODEL_API_BASE}/systemone`;
+  MODEL_PROVIDER === "gateway"
+    ? GATEWAY.url
+    : MODEL_PROVIDER === "gemini"
+      ? `${MODEL_API_BASE}/decisions`
+      : `${MODEL_API_BASE}/systemone`;
 /** Where the status check asks whether the model is reachable. */
 export const MODEL_STATUS_URL =
   MODEL_PROVIDER === "gemini"
@@ -258,6 +266,7 @@ export async function runGuard(
   rawPrompt: string,
   rules: ReadonlyArray<ControlPlaneRule>
 ): Promise<GuardRunResult> {
+  if (MODEL_PROVIDER === "gateway") return runGatewayGuard(rawPrompt, rules);
   const requestStart = performance.now();
 
   // Policy compiled only for display in the UI (the model is the guardrail; no regex
@@ -492,5 +501,135 @@ function buildLogFields(
     rule_ids,
     model,
     reason: `${primary.ruleNum} ${primary.ruleId} ${noul}${escalation}`,
+  };
+}
+
+/**
+ * Gateway mode: the prompt travels through the AI Gateway route and the gateway's guardrail policy decides.
+ * The studio only reads what happened: the per-rule scores from the response headers, and whether the
+ * gateway halted the request or forwarded it to the model behind the route. Nothing is decided here that
+ * the gateway did not decide: a request is "block" only when the gateway answered with its block.
+ */
+async function runGatewayGuard(
+  rawPrompt: string,
+  rules: ReadonlyArray<ControlPlaneRule>
+): Promise<GuardRunResult> {
+  const requestStart = performance.now();
+  const compiledPolicy = buildGuardrailPolicyFromControlPlane(rules);
+  const activeRules = rules.filter((r) => r.mode !== "Ignore");
+  const questions = Object.fromEntries(activeRules.map((r) => [r.id, questionForRule(r)]));
+
+  const call = await sendThroughGateway(rawPrompt, new Set(activeRules.map((r) => r.id)));
+
+  const rawAnswers: Record<string, unknown> = {};
+  for (const [id, noul] of Object.entries(call.scores)) {
+    rawAnswers[id] = { type: "noul", noul, confidence: Math.max(noul, 1 - noul) };
+  }
+
+  const ruleReports: TriggeredRuleReport[] = [];
+  for (const rule of activeRules) {
+    const score = call.scores[rule.id];
+    const noulProb = typeof score === "number" ? Number(score.toFixed(4)) : null;
+    const namedByGateway = call.blockedBy === rule.id;
+    let band = bandForNoul(noulProb);
+    if (namedByGateway) band = "action";
+    if (band === "pass") continue;
+
+    let actionTaken: TriggeredRuleReport["actionTaken"];
+    if (band === "review") actionTaken = "Flagged for Review";
+    else if (rule.mode === "Block" && call.decision === "block") actionTaken = "Enforced (Blocked)";
+    else actionTaken = "Alerted & Sanitized";
+
+    ruleReports.push({
+      ruleId: rule.id,
+      ruleNum: ruleNumOf(rule),
+      ruleName: rule.name,
+      category: rule.category,
+      mode: rule.mode,
+      deterministicMatched: false,
+      maskedMatches: [],
+      typesafeNoulProbability: noulProb,
+      typesafeConfidence: noulProb === null ? null : Number(Math.max(noulProb, 1 - noulProb).toFixed(4)),
+      band,
+      escalatedBySeverity: false,
+      actionTaken,
+    });
+  }
+
+  let effectiveVerdict: GuardrailVerdict = { decision: "allow" };
+  const flagged = ruleReports.filter((r) => r.actionTaken !== "Enforced (Blocked)");
+  if (call.decision === "block") {
+    const named = ruleReports.find((r) => r.ruleId === call.blockedBy);
+    effectiveVerdict = {
+      decision: "block",
+      category: named?.category ?? "prompt_injection",
+      reason: `Halted at the AI Gateway by rule "${named?.ruleName ?? call.blockedBy ?? "unknown"}"${named?.typesafeNoulProbability != null ? ` (P(yes)=${named.typesafeNoulProbability})` : ""}`,
+      span: { start: 0, end: rawPrompt.length },
+    };
+  } else if (flagged.length > 0) {
+    effectiveVerdict = {
+      decision: "redact",
+      category: flagged[0].category,
+      redacted: rawPrompt,
+      findings: flagged.map((r): Finding => ({
+        category: r.category,
+        match: `${r.ruleId} noul=${r.typesafeNoulProbability}`,
+        confidence: r.typesafeNoulProbability ?? 0,
+        detector: r.ruleId,
+      })),
+    };
+  }
+
+  const blocked = effectiveVerdict.decision === "block";
+  const sanitizedEndUserOutput = blocked
+    ? `[REQUEST HALTED AT THE AI GATEWAY]\nReason: ${(effectiveVerdict as { reason: string }).reason}`
+    : call.upstreamAnswer ?? "";
+  const model = GATEWAY.decisionModel;
+
+  return {
+    response: {
+      contractVerdict: { decision: "allow" },
+      effectiveVerdict,
+      contractAuditLog: formatVerdictAuditLog(effectiveVerdict),
+      compiledPolicy,
+      sanitizedPrompt: rawPrompt,
+      sanitizedEndUserOutput,
+      downstreamStatus: blocked ? "blocked" : flagged.length ? "sanitized_and_completed" : "clean_completed",
+      triggeredRules: ruleReports,
+      entropyAnalysis: [],
+      gateway: {
+        route: GATEWAY.url,
+        httpStatus: call.status,
+        decision: call.decision,
+        blockedBy: call.blockedBy ?? null,
+        upstreamModel: call.upstreamModel ?? null,
+        upstreamAnswer: call.upstreamAnswer ?? null,
+      },
+      typesafeInternals: {
+        endpoint: GATEWAY.url,
+        httpStatus: call.status,
+        requestedModel: model,
+        model,
+        architecture: "Kong AI Gateway guardrail policy (Gemini Decisions API)",
+        noulActionThreshold: DEFAULT_THRESHOLD,
+        thresholds: TYPESAFE_THRESHOLDS,
+        severityScore: 0,
+        reviewCount: ruleReports.filter((r) => r.band === "review").length,
+        totalOutputTokens: 0,
+        totalInputTokens: null,
+        decisionsLatencyMs: call.latencyMs,
+        totalPipelineLatencyMs: Math.round(performance.now() - requestStart),
+        requestPayload: {
+          endpoint: GATEWAY.url,
+          model,
+          statePreview: rawPrompt,
+          state: { request: { prompt: rawPrompt } },
+          questionCount: Object.keys(questions).length,
+          questions,
+        },
+        rawAnswers,
+      },
+    },
+    log: buildLogFields(effectiveVerdict.decision, ruleReports, model, 0),
   };
 }

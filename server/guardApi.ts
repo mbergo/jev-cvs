@@ -4,7 +4,9 @@ import { z } from "zod";
 import { SERVER_RULES } from "./rules";
 import { publishGuardEvent } from "./events";
 import { logError, logResult, newLogId } from "./guardLog";
-import { runGuard, MODEL_NAME } from "./guard";
+import { runGuard, MODEL_NAME, MODEL_PROVIDER } from "./guard";
+import { rulesAsInGateway } from "./gateway";
+import { INITIAL_CONTROL_PLANE_RULES } from "../src/data/controlPlaneRules";
 
 /**
  * The machine-facing guard API on its own port, aligned with the TypeSafe API
@@ -63,7 +65,11 @@ export function createGuardApp(): express.Express {
     const startedAt = Date.now();
     const t0 = performance.now();
     try {
-      const result = await runGuard(prompt, SERVER_RULES);
+      const rules =
+        MODEL_PROVIDER === "gateway"
+          ? await rulesAsInGateway(INITIAL_CONTROL_PLANE_RULES)
+          : SERVER_RULES;
+      const result = await runGuard(prompt, rules);
       const durationMs = Math.round(performance.now() - t0);
       logResult({ id, ...result.log });
       publishGuardEvent({
