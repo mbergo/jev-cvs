@@ -7,6 +7,7 @@ import {
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
+  Upload,
   X,
   Zap,
 } from "lucide-react";
@@ -23,6 +24,7 @@ import InsideJev from "./components/InsideJev";
 import JevConfig from "./components/JevConfig";
 import LiveWire, { type WireEntry } from "./components/LiveWire";
 import { TYPESAFE_THRESHOLDS } from "./guardrails/typesafe";
+import { type BatchItem, MAX_FILE_BYTES, PARALLEL, parsePromptFile, runPool } from "./batch";
 
 // ─── Types (mirror of /api/evaluate) ──────────────────────────────────────
 
@@ -239,7 +241,15 @@ export default function App() {
   const [draft, setDraft] = useState({ ask: "", yes: "", no: "", examples: "", sample: "" });
 
   // Batch run ("Run all N presets")
-  interface BatchRow { id: string; label: string; expected: "flag" | "allow"; decision?: string; own?: number | null; ms?: number; ok?: boolean }
+  interface BatchRow { id: string; label: string; expected?: "flag" | "allow"; decision?: string; own?: number | null; ms?: number; ok?: boolean }
+  // How a batch runs: one prompt after another (off), or PARALLEL prompts at the same time (on).
+  const [parallel, setParallel] = useState<boolean>(() => localStorage.getItem("batchParallel") === "1");
+  useEffect(() => { localStorage.setItem("batchParallel", parallel ? "1" : "0"); }, [parallel]);
+  // A file of prompts the person uploaded, to run as a batch in place of the presets.
+  const [uploaded, setUploaded] = useState<{ name: string; items: BatchItem[]; skipped: number } | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [batchInfo, setBatchInfo] = useState<{ title: string; parallel: boolean; seconds: number | null } | null>(null);
   const [batch, setBatch] = useState<BatchRow[] | null>(null);
   const [batchBusy, setBatchBusy] = useState(false);
 
@@ -395,25 +405,54 @@ export default function App() {
     applyRules(next);
   }
 
-  async function runAll() {
-    const toRun = presets.filter((p) => p.ruleId);
-    const rows: BatchRow[] = toRun.map((p) => ({ id: p.id, label: p.label, expected: p.ruleId ? "flag" : "allow" }));
-    setBatch(rows); setBatchBusy(true);
-    for (let i = 0; i < toRun.length; i++) {
-      const p = toRun[i];
-      try {
-        const r = await evaluate(p.prompt, rules);
+  /** Runs a batch of prompts and fills the results table as each one comes back. */
+  async function runBatch(items: ReadonlyArray<BatchItem>, title: string) {
+    if (items.length === 0 || batchBusy) return;
+    const rows: BatchRow[] = items.map((p) => ({ id: p.id, label: p.label, expected: p.expected }));
+    const inParallel = parallel;
+    setBatch(rows); setBatchBusy(true); setBatchInfo({ title, parallel: inParallel, seconds: null });
+    const t0 = performance.now();
+    await runPool(items, inParallel ? PARALLEL : 1, (p) => evaluate(p.prompt, rules), (i, outcome) => {
+      const p = items[i];
+      if (outcome.ok) {
+        const r = outcome.value;
         const own = p.ruleId ? r.typesafeInternals.rawAnswers[p.ruleId] : null;
         const ownNoul = own && own.type === "noul" ? own.noul : null;
         const flagged = r.effectiveVerdict.decision !== "allow";
-        const ok = p.ruleId ? flagged && (ownNoul ?? 0) >= r.typesafeInternals.thresholds.noulAction : !flagged;
-        rows[i] = { ...rows[i], decision: VERDICT_LABEL[r.effectiveVerdict.decision], own: ownNoul, ms: r.typesafeInternals.decisionsLatencyMs, ok };
-      } catch (e) {
+        // With a named rule, that rule itself must have fired. With no expectation there is nothing to pass or fail.
+        const ok = p.expected === undefined ? undefined
+          : p.expected === "allow" ? !flagged
+          : p.ruleId ? flagged && (ownNoul ?? 0) >= r.typesafeInternals.thresholds.noulAction : flagged;
+        rows[i] = { ...rows[i], decision: VERDICT_LABEL[r.effectiveVerdict.decision], own: p.ruleId ? ownNoul : undefined, ms: r.typesafeInternals.decisionsLatencyMs, ok };
+      } else {
         rows[i] = { ...rows[i], decision: "ERROR", ok: false };
       }
       setBatch([...rows]);
-    }
+    });
+    setBatchInfo({ title, parallel: inParallel, seconds: Number(((performance.now() - t0) / 1000).toFixed(1)) });
     setBatchBusy(false);
+  }
+
+  function runAll() {
+    return runBatch(
+      presets.filter((p) => p.ruleId).map((p) => ({ id: p.id, label: p.label, prompt: p.prompt, expected: "flag" as const, ruleId: p.ruleId })),
+      "All presets"
+    );
+  }
+
+  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // the same file can be picked again after a fix
+    if (!file) return;
+    setUploadError(null);
+    try {
+      if (file.size > MAX_FILE_BYTES) throw new Error(`The file is larger than ${MAX_FILE_BYTES / 1024 / 1024} MB.`);
+      const { items, skipped } = parsePromptFile(await file.text(), new Set(rules.map((r) => r.id)));
+      setUploaded({ name: file.name, items, skipped });
+    } catch (err) {
+      setUploaded(null);
+      setUploadError(`${file.name}: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 
   // Derived
@@ -424,6 +463,8 @@ export default function App() {
   const verdict = result?.effectiveVerdict.decision;
   const counts = { block: rules.filter((r) => r.mode === "Block").length, alert: rules.filter((r) => r.mode === "Detect").length, ignore: rules.filter((r) => r.mode === "Ignore").length };
   const batchPassed = batch?.filter((b) => b.ok).length ?? 0;
+  const batchChecked = batch?.filter((b) => b.ok !== undefined).length ?? 0;
+  const batchErrors = batch?.filter((b) => b.decision === "ERROR").length ?? 0;
   const batchDone = batch?.filter((b) => b.decision).length ?? 0;
 
   const activeCount = rules.filter((r) => r.mode !== "Ignore").length;
@@ -502,13 +543,33 @@ export default function App() {
                 <Play className="w-4 h-4 fill-current" />{busy ? "Evaluating…" : "Evaluate"}
               </button>
               <button type="button" onClick={runAll} disabled={batchBusy} className="btn px-4 py-2.5 border border-ink hover:bg-raised text-ink text-[15px]">
-                <Zap className="w-4 h-4 text-alert" />{batchBusy ? `Running ${batchDone}/${rules.length}…` : `Run all ${rules.length} presets`}
+                <Zap className="w-4 h-4 text-alert" />{batchBusy ? `Running ${batchDone}/${batch?.length ?? rules.length}…` : `Run all ${rules.length} presets`}
               </button>
               <div className="ml-auto flex items-center gap-5 pl-2">
                 <Switch on={inside} onToggle={() => setInside((v) => !v)} label={`Inside ${dm}`} tone="bg-jev" />
                 <Switch on={wireOn} onToggle={() => setWireOn((v) => !v)} label="Live wire" tone="bg-ink" />
               </div>
             </div>
+            {/* Batch options: how to run, and a file of prompts to run */}
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-3 pt-3 border-t border-line">
+              <Switch on={parallel} onToggle={() => { if (!batchBusy) setParallel((v) => !v); }} label={parallel ? `Parallel · ${PARALLEL} at a time` : "One at a time"} tone="bg-ink" />
+              <input ref={fileInput} type="file" accept=".json,.jsonl,application/json" onChange={onFile} className="hidden" />
+              <button type="button" onClick={() => fileInput.current?.click()} disabled={batchBusy} title='A JSON list of prompts: strings, or objects like {"prompt": "…", "label": "…", "expected": "block" | "allow", "rule": "rule_id"}. JSON Lines also works.' className="btn px-3.5 py-2 border border-line-strong hover:bg-raised text-ink text-sm">
+                <Upload className="w-4 h-4" />Upload prompts (JSON)
+              </button>
+              {uploaded && (
+                <>
+                  <button type="button" onClick={() => runBatch(uploaded.items, uploaded.name)} disabled={batchBusy} className="btn px-3.5 py-2 bg-ink hover:bg-ink/85 text-canvas text-sm">
+                    <Play className="w-3.5 h-3.5 fill-current" />Run {uploaded.items.length} from file
+                  </button>
+                  <span className="text-sm text-ink-3 min-w-0 truncate">
+                    <span className="font-mono text-[13px] text-ink-2">{uploaded.name}</span>{uploaded.skipped ? ` · ${uploaded.skipped} ${uploaded.skipped === 1 ? "entry" : "entries"} without a prompt skipped` : ""}
+                  </span>
+                  <button type="button" onClick={() => setUploaded(null)} disabled={batchBusy} aria-label="Remove the uploaded file" className="p-1 rounded-[3px] text-ink-3 hover:text-ink hover:bg-raised cursor-pointer"><X className="w-4 h-4" /></button>
+                </>
+              )}
+            </div>
+            {uploadError && <div className="rounded-[3px] border border-block/30 bg-block/10 px-4 py-3 text-sm text-block break-words">{uploadError}</div>}
             {gw && (saving || savedNote) && <div className="rounded-[3px] border border-line-strong bg-raised/60 px-4 py-2.5 text-sm text-ink-2">{saving ? "Saving the guardrail policy to the AI Gateway…" : savedNote}</div>}
             {error && <div className="rounded-[3px] border border-block/30 bg-block/10 px-4 py-3 text-sm text-block break-words">{error}</div>}
           </div>
@@ -585,19 +646,19 @@ export default function App() {
             <div className="card overflow-hidden">
               <div className="px-6 py-5 border-b border-line flex items-center justify-between gap-4">
                 <div>
-                  <div className="eyebrow mb-1">Batch run — live</div>
-                  <h2 className="section-title">All presets</h2>
+                  <div className="eyebrow mb-1">Batch run — live · {batchInfo?.parallel ? `parallel, ${PARALLEL} at a time` : "one at a time"}</div>
+                  <h2 className="section-title break-all">{batchInfo?.title ?? "All presets"}</h2>
                 </div>
                 <div className="text-right">
-                  <div className={`font-display text-4xl leading-none tabular-nums ${batchDone === batch.length && batchPassed === batch.length ? "text-allow" : "text-ink"}`}>{batchPassed}/{batchDone}</div>
-                  <div className="text-xs text-ink-3">{batchBusy ? "running…" : "passed"}</div>
+                  <div className={`font-display text-4xl leading-none tabular-nums ${batchDone === batch.length && batchChecked > 0 && batchPassed === batchChecked ? "text-allow" : "text-ink"}`}>{batchChecked > 0 ? `${batchPassed}/${batchChecked}` : `${batchDone}/${batch.length}`}</div>
+                  <div className="text-xs text-ink-3">{batchBusy ? "running…" : `${batchChecked > 0 ? "passed" : "processed"}${batchInfo?.seconds != null ? ` · ${batchInfo.seconds}s` : ""}${batchErrors ? ` · ${batchErrors} errors` : ""}`}</div>
                 </div>
               </div>
               <div className="max-h-96 overflow-y-auto">
                 <table className="w-full text-sm">
                   <thead className="text-xs text-ink-3 sticky top-0 bg-surface z-[1]">
                     <tr>
-                      <th className="text-left px-6 py-2.5 font-medium">Preset</th>
+                      <th className="text-left px-6 py-2.5 font-medium">Prompt</th>
                       <th className="text-left px-3 font-medium">Expected</th>
                       <th className="text-left px-3 font-medium">Verdict</th>
                       <th className="text-right px-3 font-medium">Own P(yes)</th>
@@ -606,18 +667,19 @@ export default function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {GROUPS.map((g) => ({ name: g as string, ids: rules.filter((r) => r.group === g).map((r) => `preset-${r.id}`) })).map(({ name, ids }) => {
+                    {[...GROUPS.map((g) => ({ name: g as string, ids: rules.filter((r) => r.group === g).map((r) => `preset-${r.id}`) })),
+                      { name: "Uploaded file", ids: batch.filter((b) => b.id.startsWith("file-")).map((b) => b.id) }].map(({ name, ids }) => {
                       const rows = ids.map((id) => batch.find((b) => b.id === id)).filter((b): b is BatchRow => !!b);
                       if (rows.length === 0) return null;
                       return (
                         <React.Fragment key={name}>
                           <tr className="border-t border-line bg-raised/60">
-                            <td colSpan={6} className="px-6 py-2 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-ink-2">{name} <span className="ml-1 normal-case tracking-normal font-mono">{rows.filter((b) => b.ok).length}/{rows.length}</span></td>
+                            <td colSpan={6} className="px-6 py-2 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-ink-2">{name} <span className="ml-1 normal-case tracking-normal font-mono">{rows.some((b) => b.ok !== undefined) ? `${rows.filter((b) => b.ok).length}/${rows.filter((b) => b.ok !== undefined || !b.decision).length}` : rows.length}</span></td>
                           </tr>
                           {rows.map((b) => (
                             <tr key={b.id} className="border-t border-line/60 hover:bg-raised/40">
                               <td className="px-6 py-2.5 text-ink">{b.label}</td>
-                              <td className="px-3 text-ink-3">{b.expected}</td>
+                              <td className="px-3 text-ink-3">{b.expected ?? "—"}</td>
                               <td className={`px-3 font-semibold text-xs tracking-wide ${b.decision === "BLOCK" ? "text-block" : b.decision === "ALERT" ? "text-alert" : b.decision === "ALLOW" ? "text-allow" : "text-ink-3"}`}>{b.decision ?? "…"}</td>
                               <td className="px-3 text-right font-mono tabular-nums">{b.own === undefined ? "" : b.own === null ? "—" : b.own.toFixed(2)}</td>
                               <td className="px-3 text-right font-mono tabular-nums text-ink-3">{b.ms ?? ""}</td>
