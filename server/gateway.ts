@@ -7,7 +7,7 @@
  *   answers one yes/no question per rule and either halts the request (HTTP 400) or forwards it to the
  *   model behind the route. The scores come back in response headers, one per rule.
  * - The switches of the studio are the policy stored in Konnect: Block = question + block rule,
- *   Detect = question only, Ignore = no question. Saving the rules rewrites that policy.
+ *   Detect = question + tag rule (let through, announced as a detection), Ignore = no question. Saving the rules rewrites that policy.
  *
  * Env:
  *   GATEWAY_URL            chat-completions URL of the route (required)
@@ -92,12 +92,12 @@ export interface PolicyConfig {
   [key: string]: unknown;
 }
 
-/** Block thresholds the policy already holds, by rule id. */
-function thresholdsOf(config: PolicyConfig): Map<string, number> {
+/** Thresholds the policy already holds, by rule id: of the block rules, or also of the alert-only (tag) rules. */
+function thresholdsOf(config: PolicyConfig, withTags = false): Map<string, number> {
   const out = new Map<string, number>();
   for (const r of config.rules ?? []) {
     const id = r.when?.question;
-    if (r.action === "block" && id) {
+    if ((r.action === "block" || (withTags && r.action === "tag")) && id) {
       out.set(id, typeof r.when?.noul_gte === "number" ? r.when.noul_gte : DEFAULT_THRESHOLD);
     }
   }
@@ -113,21 +113,24 @@ export function policyConfigFromRules(
   rules: ReadonlyArray<ControlPlaneRule>,
   previous: PolicyConfig
 ): PolicyConfig {
-  const kept = thresholdsOf(previous);
+  const kept = thresholdsOf(previous, true);
   const questions: Record<string, DecisionQuestion> = {};
   const policyRules: PolicyRule[] = [];
+  // Alert-only rules are written as "tag": the gateway lets the request through and announces the
+  // detection, which is what kong-eyes draws as a yellow dot. The gateway acts on the first rule that
+  // matches, so every block rule goes before every tag rule: a flag never hides a block.
+  const tagRules: PolicyRule[] = [];
   for (const rule of rules) {
     if (rule.mode === "Ignore") continue;
     questions[rule.id] = questionForRule(rule);
+    const when = { question: rule.id, noul_gte: kept.get(rule.id) ?? DEFAULT_THRESHOLD };
     if (rule.mode === "Block") {
-      policyRules.push({
-        when: { question: rule.id, noul_gte: kept.get(rule.id) ?? DEFAULT_THRESHOLD },
-        action: "block",
-        status: 400,
-        message: BLOCK_PREFIX + rule.id,
-      });
+      policyRules.push({ when, action: "block", status: 400, message: BLOCK_PREFIX + rule.id });
+    } else {
+      tagRules.push({ when, action: "tag" });
     }
   }
+  policyRules.push(...tagRules);
   if (Object.keys(questions).length === 0) {
     throw new Error("At least one guardrail must stay in Enforce or Alert: the gateway policy cannot be empty.");
   }
@@ -163,12 +166,13 @@ export function rulesFromPolicy(
   knownExamples: Record<string, ReadonlyArray<string>> = {}
 ): Record<string, RuleFromPolicy> {
   const blocking = thresholdsOf(config);
+  const all = thresholdsOf(config, true);
   const questions = config.questions ?? {};
   const out: Record<string, RuleFromPolicy> = {};
   for (const id of ruleIds) {
     const q = questions[id];
     const mode: RuleEnforcementMode = !q ? "Ignore" : blocking.has(id) ? "Block" : "Detect";
-    const entry: RuleFromPolicy = { mode, threshold: blocking.get(id) ?? DEFAULT_THRESHOLD };
+    const entry: RuleFromPolicy = { mode, threshold: all.get(id) ?? DEFAULT_THRESHOLD };
     if (q && typeof q.instructions === "string" && q.criteria) {
       const yes = String(q.criteria.true_description ?? "");
       const cut = yes.indexOf(EXAMPLES_MARK);

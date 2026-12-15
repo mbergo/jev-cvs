@@ -31,14 +31,36 @@ test("55 rules in Enforce become 55 questions and 55 block rules, and the rest o
   });
 });
 
-test("Alert keeps the question without a block rule; Ignore drops the question", () => {
+test("Alert keeps the question and lets through with a tag rule; Ignore drops the question", () => {
   const rules = withMode("Block").map((r, i) => ({ ...r, mode: i === 0 ? "Detect" as const : i === 1 ? "Ignore" as const : r.mode }));
   const config = policyConfigFromRules(rules, {});
   assert.ok(config.questions?.[IDS[0]]);
-  assert.equal(config.rules?.some((r) => r.when?.question === IDS[0]), false);
+  assert.deepEqual(config.rules?.filter((r) => r.when?.question === IDS[0]), [
+    { when: { question: IDS[0], noul_gte: 0.7 }, action: "tag" },
+  ]);
   assert.equal(config.questions?.[IDS[1]], undefined);
+  assert.equal(config.rules?.some((r) => r.when?.question === IDS[1]), false);
   assert.equal(Object.keys(config.questions ?? {}).length, 54);
-  assert.equal(config.rules?.length, 53);
+  assert.equal(config.rules?.length, 54);
+});
+
+test("every block rule comes before every tag rule, so a flag never hides a block", () => {
+  // the gateway acts on the first rule that matches
+  const rules = withMode("Block").map((r, i) => ({ ...r, mode: i % 2 === 0 ? "Detect" as const : r.mode }));
+  const actions = (policyConfigFromRules(rules, {}).rules ?? []).map((r) => r.action);
+  assert.equal(actions.lastIndexOf("block") < actions.indexOf("tag"), true);
+  assert.equal(actions.filter((a) => a === "tag").length, 28);
+});
+
+test("a rule moved to Alert and back keeps its threshold, and reads back as Alert in between", () => {
+  const first = policyConfigFromRules(withMode("Block"), { rules: [{ when: { question: IDS[2], noul_gte: 0.55 }, action: "block" }] });
+  const alert = policyConfigFromRules(withMode("Block").map((r) => (r.id === IDS[2] ? { ...r, mode: "Detect" as const } : r)), first);
+  assert.deepEqual(alert.rules?.find((r) => r.when?.question === IDS[2]), { when: { question: IDS[2], noul_gte: 0.55 }, action: "tag" });
+  const back = rulesFromPolicy(alert, IDS);
+  assert.equal(back[IDS[2]].mode, "Detect");
+  assert.equal(back[IDS[2]].threshold, 0.55);
+  const again = policyConfigFromRules(withMode("Block"), alert);
+  assert.equal(again.rules?.find((r) => r.when?.question === IDS[2])?.when?.noul_gte, 0.55);
 });
 
 test("a rule that already blocks keeps its own threshold", () => {
