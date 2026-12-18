@@ -38,6 +38,7 @@ import { DEFAULT_RULE_MODE, SERVER_RULES } from "./server/rules";
 import { GUARD_LOG_FILE, logError, logResult, newLogId } from "./server/guardLog";
 import { lastApiEvent, onGuardEvent, publishGuardEvent } from "./server/events";
 import { startGuardServer } from "./server/guardApi";
+import { listReceipts, receiptPath, saveReceipt } from "./server/receipts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -276,6 +277,43 @@ async function startServer() {
       const message = err instanceof Error ? err.message : "Could not store the policy.";
       res.status(message.startsWith("At least one guardrail") ? 400 : 502).json({ error: message });
     }
+  });
+
+  // Receipts of finished batch runs, kept for everyone who can open the studio.
+  app.get("/api/receipts", async (_req, res) => {
+    try {
+      res.json(await listReceipts());
+    } catch (err: unknown) {
+      res.status(500).json({ error: err instanceof Error ? err.message : "Could not list the receipts." });
+    }
+  });
+
+  app.post("/api/receipts", async (req, res) => {
+    if (req.get("X-Requested-With") !== "guardrail-studio") {
+      res.status(403).json({ error: "missing X-Requested-With" });
+      return;
+    }
+    const { format, source, content } = req.body ?? {};
+    if ((format !== "json" && format !== "txt") || typeof source !== "string" || typeof content !== "string" || !content) {
+      res.status(400).json({ error: "format (json or txt), source and content are required." });
+      return;
+    }
+    try {
+      res.json({ name: await saveReceipt(format, source, content) });
+    } catch (err: unknown) {
+      res.status(500).json({ error: err instanceof Error ? err.message : "Could not store the receipt." });
+    }
+  });
+
+  app.get("/api/receipts/:name", (req, res) => {
+    const file = receiptPath(req.params.name);
+    if (!file) {
+      res.status(404).json({ error: "No such receipt." });
+      return;
+    }
+    res.download(file, (err) => {
+      if (err && !res.headersSent) res.status(404).json({ error: "No such receipt." });
+    });
   });
 
   app.get("/api/events", (req, res) => {

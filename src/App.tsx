@@ -25,6 +25,7 @@ import JevConfig from "./components/JevConfig";
 import LiveWire, { type WireEntry } from "./components/LiveWire";
 import { TYPESAFE_THRESHOLDS } from "./guardrails/typesafe";
 import { type BatchItem, MAX_FILE_BYTES, PARALLEL, parsePromptFile, runPool } from "./batch";
+import { buildReceipt, parsePromptJson, parsePromptTxt, promptId, type ReceiptFormat, type ReceiptRow } from "./receipt";
 
 // ─── Types (mirror of /api/evaluate) ──────────────────────────────────────
 
@@ -241,13 +242,19 @@ export default function App() {
   const [draft, setDraft] = useState({ ask: "", yes: "", no: "", examples: "", sample: "" });
 
   // Batch run ("Run all N presets")
-  interface BatchRow { id: string; label: string; expected?: "flag" | "allow"; decision?: string; own?: number | null; ms?: number; ok?: boolean }
+  interface BatchRow { id: string; label: string; expected?: "flag" | "allow"; decision?: string; own?: number | null; ms?: number; ok?: boolean; reason?: string }
   // How a batch runs: one prompt after another (off), or PARALLEL prompts at the same time (on).
   const [parallel, setParallel] = useState<boolean>(() => localStorage.getItem("batchParallel") === "1");
   useEffect(() => { localStorage.setItem("batchParallel", parallel ? "1" : "0"); }, [parallel]);
   // A file of prompts the person uploaded, to run as a batch in place of the presets.
   const [uploaded, setUploaded] = useState<{ name: string; items: BatchItem[]; skipped: number } | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // Receipt runs: a JSON or TXT file of plain prompts; the receipt is written when the run is over.
+  const [receiptMode, setReceiptMode] = useState<ReceiptFormat | null>(null);
+  const [receipts, setReceipts] = useState<{ name: string; bytes: number }[]>([]);
+  const [newReceipt, setNewReceipt] = useState<string | null>(null);
+  const loadReceipts = () => fetch("/api/receipts").then((r) => (r.ok ? r.json() : [])).then(setReceipts).catch(() => {});
+  useEffect(() => { loadReceipts(); }, []);
   const fileInput = useRef<HTMLInputElement>(null);
   const [batchInfo, setBatchInfo] = useState<{ title: string; parallel: boolean; seconds: number | null } | null>(null);
   const [batch, setBatch] = useState<BatchRow[] | null>(null);
@@ -406,8 +413,9 @@ export default function App() {
   }
 
   /** Runs a batch of prompts and fills the results table as each one comes back. */
-  async function runBatch(items: ReadonlyArray<BatchItem>, title: string) {
+  async function runBatch(items: ReadonlyArray<BatchItem>, title: string, receipt: ReceiptFormat | null = null) {
     if (items.length === 0 || batchBusy) return;
+    setUploadError(null); setNewReceipt(null);
     const rows: BatchRow[] = items.map((p) => ({ id: p.id, label: p.label, expected: p.expected }));
     const inParallel = parallel;
     setBatch(rows); setBatchBusy(true); setBatchInfo({ title, parallel: inParallel, seconds: null });
@@ -423,14 +431,45 @@ export default function App() {
         const ok = p.expected === undefined ? undefined
           : p.expected === "allow" ? !flagged
           : p.ruleId ? flagged && (ownNoul ?? 0) >= r.typesafeInternals.thresholds.noulAction : flagged;
-        rows[i] = { ...rows[i], decision: VERDICT_LABEL[r.effectiveVerdict.decision], own: p.ruleId ? ownNoul : undefined, ms: r.typesafeInternals.decisionsLatencyMs, ok };
+        rows[i] = { ...rows[i], decision: VERDICT_LABEL[r.effectiveVerdict.decision], own: p.ruleId ? ownNoul : undefined, ms: r.typesafeInternals.decisionsLatencyMs, ok, reason: r.effectiveVerdict.decision === "block" ? r.effectiveVerdict.reason : undefined };
       } else {
-        rows[i] = { ...rows[i], decision: "ERROR", ok: false };
+        rows[i] = { ...rows[i], decision: "ERROR", ok: false, reason: outcome.error instanceof Error ? outcome.error.message : String(outcome.error) };
       }
       setBatch([...rows]);
     });
-    setBatchInfo({ title, parallel: inParallel, seconds: Number(((performance.now() - t0) / 1000).toFixed(1)) });
+    const seconds = Number(((performance.now() - t0) / 1000).toFixed(1));
+    setBatchInfo({ title, parallel: inParallel, seconds });
+    if (receipt) await storeReceipt(receipt, title, seconds, rows);
     setBatchBusy(false);
+  }
+
+  /** The run is over: writes its receipt and keeps it on the server. */
+  async function storeReceipt(format: ReceiptFormat, source: string, seconds: number, rows: ReadonlyArray<BatchRow>) {
+    const content = buildReceipt(format, { source, finishedAt: new Date().toISOString(), seconds }, rows.map((r, i) => ({
+      id: promptId(i),
+      decision: (r.decision ?? "ERROR").toLowerCase() as ReceiptRow["decision"],
+      ...(r.reason ? { reason: r.reason } : {}),
+    })));
+    try {
+      const resp = await fetch("/api/receipts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Requested-With": "guardrail-studio" },
+        body: JSON.stringify({ format, source, content }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error ?? `HTTP ${resp.status}`);
+      setNewReceipt(data.name);
+      await loadReceipts();
+    } catch (err) {
+      setUploadError(`The run finished but its receipt was not saved: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  /** The two switches exclude each other; a file read under one format does not carry over to the other. */
+  function toggleReceipt(format: ReceiptFormat) {
+    if (batchBusy) return;
+    setReceiptMode((m) => (m === format ? null : format));
+    setUploaded(null); setUploadError(null);
   }
 
   function runAll() {
@@ -447,7 +486,10 @@ export default function App() {
     setUploadError(null);
     try {
       if (file.size > MAX_FILE_BYTES) throw new Error(`The file is larger than ${MAX_FILE_BYTES / 1024 / 1024} MB.`);
-      const { items, skipped } = parsePromptFile(await file.text(), new Set(rules.map((r) => r.id)));
+      const text = await file.text();
+      const { items, skipped } = receiptMode === "txt" ? parsePromptTxt(text)
+        : receiptMode === "json" ? parsePromptJson(text)
+        : parsePromptFile(text, new Set(rules.map((r) => r.id)));
       setUploaded({ name: file.name, items, skipped });
     } catch (err) {
       setUploaded(null);
@@ -553,13 +595,15 @@ export default function App() {
             {/* Batch options: how to run, and a file of prompts to run */}
             <div className="flex flex-wrap items-center gap-x-5 gap-y-3 pt-3 border-t border-line">
               <Switch on={parallel} onToggle={() => { if (!batchBusy) setParallel((v) => !v); }} label={parallel ? `Parallel · ${PARALLEL} at a time` : "One at a time"} tone="bg-ink" />
-              <input ref={fileInput} type="file" accept=".json,.jsonl,application/json" onChange={onFile} className="hidden" />
-              <button type="button" onClick={() => fileInput.current?.click()} disabled={batchBusy} title='A JSON list of prompts: strings, or objects like {"prompt": "…", "label": "…", "expected": "block" | "allow", "rule": "rule_id"}. JSON Lines also works.' className="btn px-3.5 py-2 border border-line-strong hover:bg-raised text-ink text-sm">
-                <Upload className="w-4 h-4" />Upload prompts (JSON)
+              <Switch on={receiptMode === "json"} onToggle={() => toggleReceipt("json")} label="JSON prompts + receipt" tone="bg-ink" />
+              <Switch on={receiptMode === "txt"} onToggle={() => toggleReceipt("txt")} label="TXT prompts + receipt" tone="bg-ink" />
+              <input ref={fileInput} type="file" accept={receiptMode === "txt" ? ".txt,text/plain" : ".json,.jsonl,application/json"} onChange={onFile} className="hidden" />
+              <button type="button" onClick={() => fileInput.current?.click()} disabled={batchBusy} title={receiptMode === "txt" ? "Plain text: one prompt per block, with a blank line between prompts." : receiptMode === "json" ? 'JSON with only prompts: [{"prompt": "…"}, {"prompt": "…"}]' : 'A JSON list of prompts: strings, or objects like {"prompt": "…", "label": "…", "expected": "block" | "allow", "rule": "rule_id"}. JSON Lines also works.'} className="btn px-3.5 py-2 border border-line-strong hover:bg-raised text-ink text-sm">
+                <Upload className="w-4 h-4" />Upload prompts ({receiptMode === "txt" ? "TXT" : "JSON"})
               </button>
               {uploaded && (
                 <>
-                  <button type="button" onClick={() => runBatch(uploaded.items, uploaded.name)} disabled={batchBusy} className="btn px-3.5 py-2 bg-ink hover:bg-ink/85 text-canvas text-sm">
+                  <button type="button" onClick={() => runBatch(uploaded.items, uploaded.name, receiptMode)} disabled={batchBusy} className="btn px-3.5 py-2 bg-ink hover:bg-ink/85 text-canvas text-sm">
                     <Play className="w-3.5 h-3.5 fill-current" />Run {uploaded.items.length} from file
                   </button>
                   <span className="text-sm text-ink-3 min-w-0 truncate">
@@ -569,6 +613,19 @@ export default function App() {
                 </>
               )}
             </div>
+            {receipts.length > 0 && (
+              <details open={!!newReceipt} className="text-sm text-ink-2">
+                <summary className="cursor-pointer hover:text-ink">Receipts ({receipts.length})</summary>
+                <ul className="mt-2 max-h-48 overflow-y-auto space-y-1">
+                  {receipts.map((r) => (
+                    <li key={r.name}>
+                      <a href={`/api/receipts/${r.name}`} download className="font-mono text-[13px] text-ink underline underline-offset-2 break-all">{r.name}</a>
+                      <span className="text-ink-3"> · {(r.bytes / 1024).toFixed(1)} KB{r.name === newReceipt ? " · new" : ""}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
             {uploadError && <div className="rounded-[3px] border border-block/30 bg-block/10 px-4 py-3 text-sm text-block break-words">{uploadError}</div>}
             {gw && (saving || savedNote) && <div className="rounded-[3px] border border-line-strong bg-raised/60 px-4 py-2.5 text-sm text-ink-2">{saving ? "Saving the guardrail policy to the AI Gateway…" : savedNote}</div>}
             {error && <div className="rounded-[3px] border border-block/30 bg-block/10 px-4 py-3 text-sm text-block break-words">{error}</div>}
